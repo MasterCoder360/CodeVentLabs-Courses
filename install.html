@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Install the app | CodeVent Labs</title>
+    <meta name="description" content="Install CodeVent Labs Courses to your home screen — full screen, offline, and one tap from your streak.">
+    <link rel="canonical" href="https://courses.labs.cosmospark.org/install.html" />
+    <link rel="icon" href="favicon.ico" sizes="any">
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#1801AB">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="CodeVent">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="install.css">
+</head>
+<body class="courses-page install-page">
+
+    <!-- ===== NAVBAR (same style as labs.cosmospark.org) ===== -->
+    <nav class="navbar" id="navbar">
+        <div class="navbar-inner">
+            <div class="nav-left">
+                <a href="https://labs.cosmospark.org" class="nav-link">Home</a>
+                <a href="index.html" class="nav-link">Courses</a>
+                <a href="https://labs.cosmospark.org" class="nav-link">View More</a>
+                <a href="https://labs.cosmospark.org" class="nav-link">Our Goal</a>
+            </div>
+
+            <div class="logo">
+                <img src="navlogo.png" alt="CodeVent Labs" class="logo-default" id="logoDefault">
+                <img src="navlogo2.png" alt="CodeVent Labs" class="logo-scrolled" id="logoScrolled">
+            </div>
+
+            <div class="nav-right">
+                <a href="account.html" class="icon-btn" aria-label="Account" title="Account">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                        <circle cx="12" cy="7" r="4"></circle>
+                    </svg>
+                </a>
+                <div class="cart-wrapper">
+                    <button class="icon-btn" aria-label="Cart">
+                        <svg viewBox="0 0 24 24">
+                            <circle cx="9" cy="21" r="1"></circle>
+                            <circle cx="20" cy="21" r="1"></circle>
+                            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+                        </svg>
+                    </button>
+                    <span class="cart-count" id="cartCount">0</span>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="install-wrap">
+
+        <header class="install-hero">
+            <div class="install-icon">
+                <img src="favicon.svg" alt="CodeVent Labs app icon" width="96" height="96">
+            </div>
+            <p class="install-eyebrow">PROGRESSIVE WEB APP</p>
+            <h1>Install CodeVent Labs</h1>
+            <p class="install-lead">
+                Put the course map on your home screen or dock. It opens full screen like an
+                app, keeps your streak one tap away, and still loads when the signal drops.
+            </p>
+
+            <p class="install-status" id="installStatus" role="status">Checking your browser…</p>
+
+            <button type="button" class="btn-primary install-cta" id="installCta"
+                    aria-controls="installHowto" aria-expanded="false">
+                INSTALL APP
+            </button>
+
+            <p class="install-hint" id="installHint">
+                Free · no store · no download · your progress stays yours
+            </p>
+
+            <!-- Shown in place, right under the button. No jumping down the
+                 page: the steps for this device open where the visitor is
+                 already looking. -->
+            <div class="install-howto" id="installHowto" hidden>
+                <div class="howto-head">
+                    <span class="howto-icon" id="howtoIcon" data-icon="hand"></span>
+                    <h2 id="howtoTitle">How to install</h2>
+                </div>
+                <ol class="howto-steps" id="howtoSteps"></ol>
+                <p class="howto-note" id="howtoNote"></p>
+            </div>
+            <p class="install-offline" id="offlineStatus" hidden>
+                <span data-icon="cloud-check"></span>
+                <span id="offlineText">Preparing your offline copy…</span>
+            </p>
+        </header>
+
+        <section class="install-grid" aria-label="What installing gets you">
+            <article class="install-card">
+                <span class="install-card-icon" data-icon="zap"></span>
+                <h2>Instant start</h2>
+                <p>No browser bars, no address bar, no reload. It is on your home screen, so a
+                   two-minute lesson stays two minutes.</p>
+            </article>
+            <article class="install-card">
+                <span class="install-card-icon" data-icon="cloud-check"></span>
+                <h2>Works offline</h2>
+                <p>The lessons you have already opened keep loading on a train, a plane, or a
+                   bad Wi-Fi day. Progress syncs the next time you are online.</p>
+            </article>
+            <article class="install-card">
+                <span class="install-card-icon" data-icon="flame"></span>
+                <h2>Streak, kept close</h2>
+                <p>The icon sits next to your other apps, which is exactly where a daily habit
+                   needs to be.</p>
+            </article>
+        </section>
+
+        <section class="install-note" aria-labelledby="noteTitle">
+            <h2 id="noteTitle">Good to know</h2>
+            <ul>
+                <li><strong>It is the same site.</strong> The installed app is your account, your
+                    streak and the course map — not a copy with separate progress.</li>
+                <li><strong>Updates are automatic.</strong> When a lesson or a fix ships, the app picks
+                    it up the next time you open it online.</li>
+                <li><strong>No permission prompts.</strong> Installing does not ask for notifications,
+                    contacts or location. It only adds an icon.</li>
+                <li><strong>Changed your mind?</strong> Remove the icon like any other app —
+                    right-click and uninstall on desktop, long-press and remove on a phone.
+                    Your account is untouched either way.</li>
+            </ul>
+
+            <p class="install-back">
+                <a href="index.html">Back to the course map</a>
+                <span class="dot">·</span>
+                <a href="account.html">Your account</a>
+            </p>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <p>CodeVent Labs · <a href="https://labs.cosmospark.org">labs.cosmospark.org</a> · <a href="index.html">Courses</a> · <a href="account.html">Accounts</a></p>
+    </footer>
+
+    <script src="icons.js"></script>
+    <script src="pwa.js"></script>
+    <script src="install.js"></script>
+</body>
+</html>
