@@ -1,0 +1,52 @@
+{
+    "id": "/",
+    "name": "CodeVent Labs · Courses",
+    "short_name": "CodeVent",
+    "description": "Learn to code the fun way — a Duolingo-style learning path for Python, Web Dev, Robotics and more.",
+    "lang": "en",
+    "dir": "ltr",
+    "start_url": "/index.html",
+    "scope": "/",
+    "display": "standalone",
+    "display_override": ["standalone", "minimal-ui", "browser"],
+    "background_color": "#ffffff",
+    "theme_color": "#1801AB",
+    "categories": ["education", "productivity"],
+    "icons": [
+        {
+            "src": "favicon.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "any"
+        },
+        {
+            "src": "apple-touch-icon.png",
+            "sizes": "180x180",
+            "type": "image/png",
+            "purpose": "any"
+        }
+    ],
+    "shortcuts": [
+        {
+            "name": "Course map",
+            "short_name": "Courses",
+            "description": "Jump back to your learning path",
+            "url": "/index.html",
+            "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+        },
+        {
+            "name": "Your account",
+            "short_name": "Account",
+            "description": "XP, streak, gems and saved progress",
+            "url": "/account.html",
+            "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+        },
+        {
+            "name": "Install the app",
+            "short_name": "Install",
+            "description": "Add CodeVent Labs to your home screen",
+            "url": "/install.html",
+            "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+        }
+    ]
+}
