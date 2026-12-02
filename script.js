@@ -19,6 +19,21 @@ const COURSES = [
     { id: 'ai',      name: 'AI Basics',     icon: 'brain',               available: false },
 ];
 
+/* ---------- Payment link ----------
+   Paste the payment link from Razorpay / Cashfree here. Until it starts
+   with http:// or https:// the Buy buttons explain that payments are not
+   switched on yet, so nothing points at a dead page. The price is only
+   used for the button labels; the real amount is the one set on the
+   payment link itself. */
+const PAYMENT = {
+    link: '',                 // e.g. 'https://rzp.io/rzp/your-course-link'
+    price: '₹499',
+};
+
+function paymentReady() {
+    return /^https?:\/\//i.test(PAYMENT.link);
+}
+
 /* ---------- Default account state (guest) ---------- */
 const DEFAULT_STATE = {
     user: null,            // { id, name, email } once signed in
@@ -28,6 +43,8 @@ const DEFAULT_STATE = {
     hearts: 5,
     heartsAt: 0,           // when the countdown to the next heart started (0 = full)
     premium: false,        // the owner's account never runs out of hearts
+    paid: false,           // owner-granted access to the units after Unit 2
+    paidAt: 0,
     streak: 0,
     lastActive: null,      // ISO date string of last completed lesson
     completed: {},         // { courseId: [lessonId, ...] }
@@ -154,6 +171,8 @@ function signOutLocally() {
     if (typeof CLOUD !== 'undefined') CLOUD.forget();
     state.user = null;
     state.premium = false;
+    state.paid = false;
+    state.paidAt = 0;
     normalizeHearts();
     applyingRemote = true;
     saveState();
@@ -182,6 +201,16 @@ async function restoreCloudAccount() {
         if (err.status === 401) signOutLocally();
     }
 }
+
+/* A purchase is confirmed by the owner, not by this page, so re-read the
+   account when the tab comes back: the paid flag lands without a reload. */
+let lastAccountSync = Date.now();
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden || run || !cloudReady()) return;
+    if (Date.now() - lastAccountSync < 60000) return;
+    lastAccountSync = Date.now();
+    restoreCloudAccount();
+});
 
 /* ---------- Navbar scroll behavior (same as labs.cosmospark.org) ---------- */
 const navbar = document.getElementById('navbar');
@@ -263,16 +292,22 @@ function completedSet() {
 
 function renderPath() {
     const done = completedSet();
+    const paidOpen = hasPaidAccess();
     // Nodes unlock strictly in map order: the first unfinished node is "current".
-    const currentNode = nodes.find(n => !done.has(n.dataset.lesson));
+    // The paid half is skipped until the owner marks the account as paid.
+    const currentNode = nodes.find(n => !done.has(n.dataset.lesson)
+                                       && !(n.dataset.paid && !paidOpen));
 
     nodes.forEach(node => {
         const id = node.dataset.lesson;
         node.classList.remove('completed', 'current', 'locked');
         if (done.has(id)) node.classList.add('completed');
+        else if (node.dataset.paid && !paidOpen) node.classList.add('locked');
         else if (node === currentNode) node.classList.add('current');
         else node.classList.add('locked');
     });
+
+    renderPaywall();
 
     // Progress bar = completed nodes / total nodes
     const pct = Math.round((done.size / nodes.length) * 100);
@@ -294,12 +329,82 @@ document.getElementById('authModalLater').onclick = () => closeModal(authModal);
 [lessonModal, authModal].forEach(m =>
     m.addEventListener('click', e => { if (e.target === m) closeModal(m); }));
 
+/* ---------- Buy gate (everything after Unit 2) ----------
+   The nodes past the paywall carry data-paid="1". Access is granted by
+   the owner in admin.html, stored on the server and only then merged into
+   this page — clearing the flag here unlocks nothing. */
+const paywallEl = document.getElementById('paywall');
+const paywallModal = document.getElementById('paywallModal');
+const paywallBuy = document.getElementById('paywallBuy');
+const paywallModalBuy = document.getElementById('paywallModalBuy');
+
+function hasPaidAccess() {
+    return state.paid === true || state.premium === true;
+}
+
+function renderPaywall() {
+    if (!paywallEl) return;
+    const open = hasPaidAccess();
+    paywallEl.classList.toggle('unlocked', open);
+
+    const icon = document.getElementById('paywallIcon');
+    if (icon && icon.dataset.icon !== (open ? 'unlocked' : 'locked')) {
+        icon.dataset.icon = open ? 'unlocked' : 'locked';
+        icon.innerHTML = '';
+        icon.appendChild(iconEl(open ? 'check' : 'lock'));
+    }
+
+    document.getElementById('paywallTitle').textContent = open
+        ? 'Units 3 and up are unlocked'
+        : 'Unlock Unit 3 onwards';
+    document.getElementById('paywallText').textContent = open
+        ? 'Paid access is on this account, so the rest of the course is yours.'
+        : 'Units 1 and 2 are free forever. Buy the rest of the course once and keep it on your account.';
+    document.getElementById('paywallNote').hidden = open;
+    paywallBuy.hidden = open;
+    paywallBuy.textContent = 'BUY · ' + PAYMENT.price;
+    paywallModalBuy.textContent = 'BUY · ' + PAYMENT.price;
+}
+
+function openPaywall() {
+    const body = document.getElementById('paywallModalBody');
+    if (!paymentReady()) {
+        body.textContent = 'Payments are not switched on yet, so there is nothing to pay here. '
+            + 'Ask the owner for the payment link; once your account is marked as paid, '
+            + 'units 3 and up open on this map.';
+        paywallModalBuy.hidden = true;
+    } else {
+        body.textContent = 'Units 1 and 2 stay free. One payment of ' + PAYMENT.price
+            + ' opens the rest of the course on your account — pay by UPI or card, and the units '
+            + 'unlock once the owner confirms it.'
+            + (state.user ? '' : ' Sign in first so the payment can be linked to your account.');
+        paywallModalBuy.hidden = false;
+        paywallModalBuy.href = PAYMENT.link;
+    }
+    openModal(paywallModal);
+}
+
+paywallBuy.addEventListener('click', () => {
+    if (paymentReady()) {
+        window.open(PAYMENT.link, '_blank', 'noopener');
+        return;
+    }
+    openPaywall();
+});
+document.getElementById('paywallModalClose').onclick = () => closeModal(paywallModal);
+document.getElementById('paywallModalCancel').onclick = () => closeModal(paywallModal);
+paywallModal.addEventListener('click', e => { if (e.target === paywallModal) closeModal(paywallModal); });
+
 let pendingLesson = null;
 
 function onNodeClick(node) {
     const id = node.dataset.lesson;
 
     if (node.classList.contains('locked')) {
+        if (node.dataset.paid && !hasPaidAccess()) {
+            openPaywall();
+            return;
+        }
         setModalTitle('lock', 'Locked');
         document.getElementById('lessonModalBody').textContent =
             'Finish the previous lesson to unlock this one.';
