@@ -101,6 +101,10 @@ const CLOUD = (() => {
         const best = (a, b) => Math.max(Number(a) || 0, Number(b) || 0);
         const adminChanged = Number(base.adminAt || 0) > Number(local.adminAt || 0);
         return {
+            /* Paid access only ever comes from the server, so clearing it in
+               the browser never unlocks the paid units by itself. */
+            paid: base.paid === true,
+            paidAt: Number(base.paidAt) || 0,
             course: base.course || local.course || 'python',
             xp: adminChanged ? base.xp : best(base.xp, local.xp),
             gems: adminChanged ? base.gems : best(base.gems, local.gems),
@@ -201,6 +205,15 @@ const CLOUD = (() => {
             return request('/api/admin/grant', {
                 method: 'POST',
                 body: Object.assign({ userId }, changes || {}),
+            });
+        },
+
+        /* Owner-only: mark an account as paid (or take that away), which
+           unlocks the units behind the Buy button on the course map. */
+        async adminSetPaid(userId, paid) {
+            return request('/api/admin/grant', {
+                method: 'POST',
+                body: { userId, paid: paid === true },
             });
         },
 
