@@ -1,0 +1,49 @@
+/* ============================================================
+   BUY GATE (index.html) — the card after Unit 2 and its styles
+   ============================================================ */
+/* ---------- Buy gate (after Unit 2) ---------- */
+.paywall {
+    width: 100%;
+    max-width: 520px;
+    margin: 30px 0 12px;
+    padding: 24px 22px;
+    text-align: center;
+    background: #fff;
+    border: 4px solid #FFC800;
+    border-radius: 20px;
+}
+
+.paywall-icon { line-height: 1; margin-bottom: 8px; }
+.paywall-icon .icon { width: 34px; height: 34px; color: #FFC800; }
+
+.paywall-title {
+    font-size: 19px;
+    font-weight: 800;
+    color: #3C3C3C;
+    margin-bottom: 6px;
+}
+
+.paywall-text {
+    font-size: 14.5px;
+    line-height: 1.55;
+    color: #777;
+    margin-bottom: 16px;
+}
+
+.paywall-buy { padding: 12px 26px; }
+
+.paywall-note {
+    margin-top: 14px;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: #AFAFAF;
+}
+
+/* Once the owner marks the account as paid */
+.paywall.unlocked {
+    border-color: #58CC02;
+    background: #F7FFF0;
+}
+.paywall.unlocked .paywall-icon .icon { color: #58CC02; }
+.paywall-note[hidden],
+.paywall-buy[hidden] { display: none; }
