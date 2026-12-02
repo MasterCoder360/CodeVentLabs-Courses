@@ -61,9 +61,31 @@
 
     /* ---------- service worker ---------- */
     if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register(SW_URL).then(() => emit()).catch(() => {});
-        navigator.serviceWorker.ready.then(() => emit()).catch(() => {});
-        navigator.serviceWorker.addEventListener('controllerchange', emit);
+        /* Ask for sw.js itself from the network, and take a new worker as
+           soon as it is ready, so a deploy is never served from an old
+           cache for the rest of the session. */
+        navigator.serviceWorker.register(SW_URL, { updateViaCache: 'none' })
+            .then((registration) => {
+                emit();
+                registration.update().catch(() => {});
+            })
+            .catch(() => {});
+        navigator.serviceWorker.ready.then((registration) => {
+            emit();
+            registration.update().catch(() => {});
+        }).catch(() => {});
+
+        const hadController = !!navigator.serviceWorker.controller;
+        let reloading = false;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+            emit();
+            /* A worker only takes over mid-session when it replaced an older
+               one, so this is an update: load the page again with the new
+               files (the admin page especially must never mix versions). */
+            if (!hadController || reloading) return;
+            reloading = true;
+            window.location.reload();
+        });
     }
 
     /* ---------- install prompt ---------- */
