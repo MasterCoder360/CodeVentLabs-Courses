@@ -24,6 +24,11 @@ export function sanitizeState(raw) {
            unset; the year-2100 ceiling just keeps junk out. */
         heartsAt: clampInt(source.heartsAt, 0, 4102444800000, 0),
         adminAt: clampInt(source.adminAt, 0, 4102444800000, 0),
+        /* Paid access is granted by the owner from the admin page only. The
+           server keeps its own copy on every client save, so a crafted
+           request cannot unlock the paid units. */
+        paid: source.paid === true,
+        paidAt: clampInt(source.paidAt, 0, 4102444800000, 0),
         streak: clampInt(source.streak, 0, 10000, 0),
         lastActive: typeof source.lastActive === 'string' && source.lastActive.length <= 40
             ? source.lastActive : null,

@@ -38,13 +38,13 @@ import { corsHeaders, reply, fail, readJson } from './lib/http.js';
 import { ensureSchema } from './lib/db.js';
 import { handleSignup, handleLogin, handleLogout, handleMe } from './lib/auth.js';
 import { currentSession } from './lib/session.js';
-import { sanitizeState, saveProgress } from './lib/progress.js';
+import { sanitizeState, loadProgress, saveProgress } from './lib/progress.js';
 import { handleVerify, handleVerifyResend, handleForgot, handleReset } from './lib/tokens.js';
 import { handleOauthStart, handleOauthCallback, providerStatus } from './lib/oauth.js';
 import { handleAdminOverview, handleAdminGrant, handleAdminUsers, handleAdminPrune } from './lib/admin.js';
 import { mailConfigured, siteUrl } from './lib/mail.js';
 
-const VERSION = '3';
+const VERSION = '4';
 
 async function handleSaveProgress(request, env) {
     const session = await currentSession(request, env);
@@ -53,6 +53,11 @@ async function handleSaveProgress(request, env) {
     if (body.tooLarge) return fail(request, 413, 'That progress file is too large.');
     if (body.invalid) return fail(request, 400, 'We couldn’t read that progress file.');
     const state = sanitizeState(body.value.state);
+    /* Paid access belongs to the owner's decision, never to the browser:
+       whatever this request claims, the stored value wins. */
+    const stored = await loadProgress(env, session.user.id);
+    state.paid = stored.paid === true;
+    state.paidAt = stored.paidAt || 0;
     const savedAt = await saveProgress(env, session.user.id, state);
     return reply(request, { ok: true, savedAt, state });
 }
