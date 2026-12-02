@@ -26,6 +26,8 @@ const DEFAULT_STATE = {
     xp: 0,
     gems: 500,
     hearts: 5,
+    heartsAt: 0,           // when the countdown to the next heart started (0 = full)
+    premium: false,        // the owner's account never runs out of hearts
     streak: 0,
     lastActive: null,      // ISO date string of last completed lesson
     completed: {},         // { courseId: [lessonId, ...] }
@@ -51,6 +53,69 @@ function saveState() {
 }
 
 let state = loadState();
+
+/* ---------- Hearts ----------
+   Hearts come back on their own: one every HEART_REFILL_MS until the
+   bar is full again, so nobody is ever stuck at zero. heartsAt is the
+   moment the countdown for the next heart started; 0 means full. The
+   owner's account is premium and simply never loses a heart. */
+const MAX_HEARTS = 5;
+const HEART_REFILL_MS = 30 * 60 * 1000;
+
+function normalizeHearts() {
+    if (state.premium) {
+        state.hearts = MAX_HEARTS;
+        state.heartsAt = 0;
+        return;
+    }
+    if (state.hearts >= MAX_HEARTS) {
+        state.hearts = MAX_HEARTS;
+        state.heartsAt = 0;
+    } else if (!state.heartsAt) {
+        state.heartsAt = Date.now();
+    }
+}
+
+/* Add every heart that has finished its countdown. Returns true when the
+   bar changed, so callers know to save and redraw. */
+function refillHearts(now) {
+    if (state.premium) {
+        if (state.hearts === MAX_HEARTS) return false;
+        state.hearts = MAX_HEARTS;
+        state.heartsAt = 0;
+        return true;
+    }
+    if (state.hearts >= MAX_HEARTS) {
+        if (state.heartsAt) { state.heartsAt = 0; return true; }
+        return false;
+    }
+    const at = now || Date.now();
+    if (!state.heartsAt) { state.heartsAt = at; return true; }
+    let gained = 0;
+    while (state.hearts < MAX_HEARTS && at - state.heartsAt >= HEART_REFILL_MS) {
+        state.hearts += 1;
+        state.heartsAt += HEART_REFILL_MS;
+        gained += 1;
+    }
+    if (state.hearts >= MAX_HEARTS) state.heartsAt = 0;
+    return gained > 0;
+}
+
+function spendHeart() {
+    if (state.premium) return;
+    if (state.hearts >= MAX_HEARTS) state.heartsAt = Date.now();
+    state.hearts = Math.max(0, state.hearts - 1);
+}
+
+function heartRefillLabel() {
+    if (state.premium) return 'unlimited';
+    if (state.hearts >= MAX_HEARTS) return 'hearts';
+    const started = state.heartsAt || Date.now();
+    const left = Math.max(0, HEART_REFILL_MS - (Date.now() - started));
+    const minutes = Math.floor(left / 60000);
+    const seconds = Math.floor((left % 60000) / 1000);
+    return 'next ' + minutes + ':' + String(seconds).padStart(2, '0');
+}
 
 /* ---------- Cloud sync ----------
    localStorage stays the working copy the page reads; while a session
@@ -88,6 +153,8 @@ async function pushCloudState() {
 function signOutLocally() {
     if (typeof CLOUD !== 'undefined') CLOUD.forget();
     state.user = null;
+    state.premium = false;
+    normalizeHearts();
     applyingRemote = true;
     saveState();
     applyingRemote = false;
@@ -103,7 +170,9 @@ async function restoreCloudAccount() {
         const data = await CLOUD.me();
         const merged = CLOUD.mergeProgress(progressOf(state), data.state);
         applyingRemote = true;
-        state = Object.assign(loadState(), merged, { user: data.user });
+        state = Object.assign(loadState(), merged, { user: data.user, premium: !!data.admin });
+        normalizeHearts();
+        refillHearts();
         saveState();
         applyingRemote = false;
         renderStats();
@@ -125,7 +194,15 @@ function renderStats() {
     document.getElementById('statStreak').textContent = state.streak;
     document.getElementById('statXP').textContent = state.xp;
     document.getElementById('statGems').textContent = state.gems;
-    document.getElementById('statHearts').textContent = state.hearts;
+    document.getElementById('statHearts').textContent = state.premium ? '∞' : state.hearts;
+    const heartLabel = document.getElementById('statHeartLabel');
+    if (heartLabel) heartLabel.textContent = heartRefillLabel();
+    const heartPill = document.getElementById('statHearts').closest('.stat-pill');
+    if (heartPill) {
+        heartPill.title = state.premium ? 'Premium account: unlimited hearts'
+            : state.hearts >= MAX_HEARTS ? 'Hearts full'
+            : 'One heart every 30 minutes — next in ' + heartRefillLabel().replace('next ', '');
+    }
     const signedIn = !!(state.user && state.user.name);
     document.getElementById('accountName').textContent = signedIn ? state.user.name : 'Guest';
     setAvatar(signedIn ? 'user' : 'bird');
@@ -260,11 +337,12 @@ document.getElementById('lessonModalStart').addEventListener('click', () => {
 
     if (state.hearts <= 0 && !isChest) {
         document.getElementById('lessonModalBody').textContent =
-            'You are out of hearts! Wait for them to refill or refill with 350 gems.';
+            'You are out of hearts! One comes back every 30 minutes, or refill all five now for 350 gems.';
         document.getElementById('lessonModalStart').textContent = 'REFILL · 350 gems';
         if (state.gems >= 350) {
             state.gems -= 350;
-            state.hearts = 5;
+            state.hearts = MAX_HEARTS;
+            state.heartsAt = 0;
             saveState();
             renderStats();
             document.getElementById('lessonModalStart').textContent = 'START';
@@ -547,7 +625,7 @@ function checkAnswer() {
         setFooter('correct', 'Nice!', q.explain);
     } else {
         run.mistakes++;
-        state.hearts = Math.max(0, state.hearts - 1);
+        spendHeart();
         saveState();
         renderStats();
         renderHearts();
@@ -639,8 +717,19 @@ function updateCartCount(newCount) { cartCountElement.textContent = newCount; }
 function addToCart() { updateCartCount(parseInt(cartCountElement.textContent || '0', 10) + 1); }
 
 /* ---------- Init ---------- */
+normalizeHearts();
+const heartsHealedOnLoad = refillHearts();
 hydrateIcons();
 renderStats();
 renderCourseSelector();
 renderPath();
+if (heartsHealedOnLoad) saveState();
 restoreCloudAccount();
+
+/* The countdown ticks in the stats bar, and a heart appears as soon as
+   its 30 minutes are up — even if the tab was closed in between. */
+setInterval(() => {
+    const grew = refillHearts();
+    if (grew) saveState();
+    renderStats();
+}, 5000);
