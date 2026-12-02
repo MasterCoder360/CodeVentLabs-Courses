@@ -89,6 +89,7 @@ const CARDS = [
     ['shield-check', 'verified', 'Email confirmed'],
     ['book', 'learners', 'Learners with progress'],
     ['check', 'lessons', 'Lessons finished'],
+    ['package', 'paid', 'Paid learners'],
     ['zap', 'xp', 'Total XP'],
     ['heart', 'hearts', 'Hearts in play'],
     ['gem', 'gems', 'Gems held'],
@@ -136,6 +137,12 @@ function renderRows() {
         chip.appendChild(iconEl(user.emailVerified ? 'check' : 'mail'));
         chip.appendChild(el('span', '', user.emailVerified ? 'CONFIRMED' : 'UNCONFIRMED'));
         status.appendChild(chip);
+        if (user.paid) {
+            const paidChip = el('span', 'badge good admin-paid-chip');
+            paidChip.appendChild(iconEl('check'));
+            paidChip.appendChild(el('span', '', 'PAID'));
+            status.appendChild(paidChip);
+        }
 
         const actions = grantCell(user);
 
@@ -184,18 +191,24 @@ function grantCell(user) {
         grantButton(user, '−50', 'Take 50 XP', { xp: -50 }),
         grantButton(user, '+50', 'Give 50 XP', { xp: 50 }),
     ]));
+    /* Paid access: the one switch that opens the units behind the Buy
+       button on the course map. */
+    cell.appendChild(grantGroup('PAY', user.paid
+        ? [grantButton(user, 'REVOKE', 'Take paid access away', { paid: false })]
+        : [grantButton(user, 'PAID', 'Mark as paid and unlock the paid units', { paid: true })]));
     return cell;
 }
 
 /* Totals after an adjustment, so the cards never disagree with the rows. */
 function recomputeTotals() {
     const totals = {
-        accounts: everyone.length, verified: 0, learners: 0, lessons: 0,
+        accounts: everyone.length, verified: 0, learners: 0, paid: 0, lessons: 0,
         xp: 0, gems: 0, hearts: 0, newThisWeek: joinedThisWeek,
     };
     everyone.forEach(user => {
         if (user.emailVerified) totals.verified += 1;
         if (user.lessons) totals.learners += 1;
+        if (user.paid) totals.paid += 1;
         totals.lessons += Number(user.lessons) || 0;
         totals.xp += Number(user.xp) || 0;
         totals.gems += Number(user.gems) || 0;
@@ -215,6 +228,10 @@ async function grant(user, changes) {
         user.hearts = saved.hearts;
         user.gems = saved.gems;
         user.xp = saved.xp;
+        if (changes.paid !== undefined) {
+            user.paid = saved.paid === true;
+            user.paidAt = saved.paidAt || 0;
+        }
         renderStats(recomputeTotals());
         renderRows();
     } catch (err) {
