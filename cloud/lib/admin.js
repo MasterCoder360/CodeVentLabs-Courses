@@ -54,14 +54,17 @@ export async function handleAdminOverview(request, env) {
     ).all();
 
     const weekAgo = Date.now() - 7 * 86400000;
-    const totals = { accounts: 0, verified: 0, learners: 0, lessons: 0, xp: 0, gems: 0, hearts: 0, newThisWeek: 0 };
+    const totals = { accounts: 0, verified: 0, learners: 0, paid: 0, lessons: 0, xp: 0, gems: 0, hearts: 0, newThisWeek: 0 };
     const users = [];
 
     for (const row of rows.results || []) {
         let xp = 0, streak = 0, gems = 0, hearts = 5, lessons = 0, lastActive = null;
+        let paid = false, paidAt = 0;
         if (row.progress) {
             try {
                 const state = JSON.parse(row.progress);
+                paid = state.paid === true;
+                paidAt = Math.max(0, Math.floor(Number(state.paidAt) || 0));
                 xp = Math.max(0, Math.floor(Number(state.xp) || 0));
                 streak = Math.max(0, Math.floor(Number(state.streak) || 0));
                 gems = Math.max(0, Math.floor(Number(state.gems) || 0));
@@ -77,6 +80,7 @@ export async function handleAdminOverview(request, env) {
         if (row.email_verified) totals.verified++;
         if (row.created_at >= weekAgo) totals.newThisWeek++;
         if (lessons) totals.learners++;
+        if (paid) totals.paid++;
         totals.lessons += lessons;
         totals.xp += xp;
         totals.gems += gems;
@@ -94,6 +98,8 @@ export async function handleAdminOverview(request, env) {
             hearts,
             lessons,
             lastActive,
+            paid,
+            paidAt,
             progressUpdatedAt: row.updated_at || null,
         });
     }
@@ -156,6 +162,15 @@ export async function handleAdminGrant(request, env) {
     /* Full hearts have no countdown; a part-empty bar keeps its existing
        countdown, or starts one now. */
     state.heartsAt = state.hearts >= 5 ? 0 : (state.heartsAt || Date.now());
+    /* Paid access is a switch, not a delta: true grants the paid units,
+       false takes the access away again. */
+    if (value.paid === true) {
+        state.paid = true;
+        state.paidAt = state.paidAt || Date.now();
+    } else if (value.paid === false) {
+        state.paid = false;
+        state.paidAt = 0;
+    }
     state.adminAt = Date.now();
 
     await saveProgress(env, userId, state);
@@ -167,6 +182,8 @@ export async function handleAdminGrant(request, env) {
             hearts: state.hearts,
             gems: state.gems,
             xp: state.xp,
+            paid: state.paid === true,
+            paidAt: state.paidAt || 0,
             adminAt: state.adminAt,
         },
     });
