@@ -31,6 +31,8 @@ const searchEl = document.getElementById('adminSearch');
 const refreshBtn = document.getElementById('adminRefresh');
 
 let everyone = [];
+let joinedThisWeek = 0;
+let busy = false;
 
 function el(tag, cls, text) {
     const node = document.createElement(tag);
@@ -88,6 +90,8 @@ const CARDS = [
     ['book', 'learners', 'Learners with progress'],
     ['check', 'lessons', 'Lessons finished'],
     ['zap', 'xp', 'Total XP'],
+    ['heart', 'hearts', 'Hearts in play'],
+    ['gem', 'gems', 'Gems held'],
     ['user-plus', 'newThisWeek', 'Joined this week'],
 ];
 
@@ -124,6 +128,8 @@ function renderRows() {
         const joined = el('td', 'admin-date', formatDate(user.createdAt));
         const lessons = el('td', 'num', String(user.lessons || 0));
         const xp = el('td', 'num', String(user.xp || 0));
+        const hearts = el('td', 'num', String(user.hearts === undefined ? 5 : user.hearts));
+        const gems = el('td', 'num', String(user.gems || 0));
 
         const status = el('td');
         const chip = el('span', 'badge' + (user.emailVerified ? ' good' : ''));
@@ -131,7 +137,10 @@ function renderRows() {
         chip.appendChild(el('span', '', user.emailVerified ? 'CONFIRMED' : 'UNCONFIRMED'));
         status.appendChild(chip);
 
-        [who, joined, lessons, xp, status].forEach(cell => row.appendChild(cell));
+        const actions = grantCell(user);
+
+        [who, joined, lessons, xp, hearts, gems, status, actions]
+            .forEach(cell => row.appendChild(cell));
         rowsEl.appendChild(row);
     });
 
@@ -141,10 +150,87 @@ function renderRows() {
         : `${everyone.length} account${everyone.length === 1 ? '' : 's'}`;
 }
 
+/* ---------- Give and take ----------
+   Every button is a small delta the Worker applies and clamps. The row is
+   rebuilt from the answer, so what the page shows is what got saved. */
+function grantButton(user, label, title, changes) {
+    const button = el('button', 'grant-btn', label);
+    button.type = 'button';
+    button.title = title;
+    button.setAttribute('aria-label', title + ' for ' + (user.name || user.email));
+    button.addEventListener('click', () => grant(user, changes));
+    return button;
+}
+
+function grantGroup(title, buttons) {
+    const wrap = el('div', 'grant-group');
+    wrap.appendChild(el('span', 'grant-title', title));
+    buttons.forEach(button => wrap.appendChild(button));
+    return wrap;
+}
+
+function grantCell(user) {
+    const cell = el('td', 'admin-grant');
+    cell.appendChild(grantGroup('♥', [
+        grantButton(user, '−', 'Take one heart', { hearts: -1 }),
+        grantButton(user, '+', 'Give one heart', { hearts: 1 }),
+        grantButton(user, 'FULL', 'Refill to five hearts', { refill: true }),
+    ]));
+    cell.appendChild(grantGroup('◆', [
+        grantButton(user, '−10', 'Take 10 gems', { gems: -10 }),
+        grantButton(user, '+10', 'Give 10 gems', { gems: 10 }),
+    ]));
+    cell.appendChild(grantGroup('XP', [
+        grantButton(user, '−50', 'Take 50 XP', { xp: -50 }),
+        grantButton(user, '+50', 'Give 50 XP', { xp: 50 }),
+    ]));
+    return cell;
+}
+
+/* Totals after an adjustment, so the cards never disagree with the rows. */
+function recomputeTotals() {
+    const totals = {
+        accounts: everyone.length, verified: 0, learners: 0, lessons: 0,
+        xp: 0, gems: 0, hearts: 0, newThisWeek: joinedThisWeek,
+    };
+    everyone.forEach(user => {
+        if (user.emailVerified) totals.verified += 1;
+        if (user.lessons) totals.learners += 1;
+        totals.lessons += Number(user.lessons) || 0;
+        totals.xp += Number(user.xp) || 0;
+        totals.gems += Number(user.gems) || 0;
+        totals.hearts += user.hearts === undefined ? 5 : Number(user.hearts) || 0;
+    });
+    return totals;
+}
+
+async function grant(user, changes) {
+    if (busy) return;
+    busy = true;
+    hideError();
+    rowsEl.querySelectorAll('.grant-btn').forEach(button => { button.disabled = true; });
+    try {
+        const data = await CLOUD.adminGrant(user.id, changes);
+        const saved = data.user || {};
+        user.hearts = saved.hearts;
+        user.gems = saved.gems;
+        user.xp = saved.xp;
+        renderStats(recomputeTotals());
+        renderRows();
+    } catch (err) {
+        showError(err.message || 'Could not update that account.');
+        hydrateIcons(document);
+    } finally {
+        busy = false;
+        rowsEl.querySelectorAll('.grant-btn').forEach(button => { button.disabled = false; });
+    }
+}
+
 /* ---------- Load ---------- */
 function showPanel(data) {
     hideError();
     everyone = Array.isArray(data.users) ? data.users : [];
+    joinedThisWeek = Number((data.totals || {}).newThisWeek) || 0;
 
     loadingEl.hidden = true;
     deniedEl.classList.add('hidden');
