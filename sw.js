@@ -14,7 +14,7 @@
    on activate.
    ============================================================ */
 
-const VERSION = 'v6';
+const VERSION = 'v7';
 const CACHE = `cvl-${VERSION}`;
 
 /* The app shell. Each entry is optional on its own, so one missing
@@ -28,6 +28,7 @@ const PRECACHE = [
     'install.css',
     'icons.js',
     'lessons.js',
+    'lessons-units-2-3.js',
     'cloud.js',
     'script.js',
     'account.js',
