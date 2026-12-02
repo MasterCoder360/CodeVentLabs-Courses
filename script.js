@@ -20,14 +20,17 @@ const COURSES = [
 ];
 
 /* ---------- Payment link ----------
-   Paste the payment link from Razorpay / Cashfree here. Until it starts
-   with http:// or https:// the Buy buttons explain that payments are not
-   switched on yet, so nothing points at a dead page. The price is only
-   used for the button labels; the real amount is the one set on the
-   payment link itself. */
+   Paste the payment link from Gumroad here. It works for buyers in the US
+   and everywhere else — card, PayPal, and UPI in India — and the seller
+   account is free to open (no monthly fee, no credit card needed). Until
+   the link starts with http:// or https:// the Buy buttons explain that
+   payments are not switched on yet, so nothing points at a dead page.
+   The price is only used for the button labels; the real amount, in USD,
+   is the one set on the payment link itself. */
 const PAYMENT = {
-    link: '',                 // e.g. 'https://rzp.io/rzp/your-course-link'
-    price: '₹499',
+    link: '',                 // e.g. 'https://codeventlabs.gumroad.com/l/python-units-3-4'
+    price: '$6',
+    methods: 'Card, PayPal, or UPI in India — charged in USD',
 };
 
 function paymentReady() {
@@ -375,8 +378,8 @@ function openPaywall() {
         paywallModalBuy.hidden = true;
     } else {
         body.textContent = 'Units 1 and 2 stay free. One payment of ' + PAYMENT.price
-            + ' opens the rest of the course on your account — pay by UPI or card, and the units '
-            + 'unlock once the owner confirms it.'
+            + ' opens the rest of the course on your account — ' + PAYMENT.methods
+            + ', and the units unlock once the owner confirms it.'
             + (state.user ? '' : ' Sign in first so the payment can be linked to your account.');
         paywallModalBuy.hidden = false;
         paywallModalBuy.href = PAYMENT.link;
