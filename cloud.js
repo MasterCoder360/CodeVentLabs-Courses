@@ -76,11 +76,15 @@ const CLOUD = (() => {
     }
 
     /* Union of lesson ids, best-of for the counters. Used when a guest
-       with progress on this device signs in for the first time. */
+       with progress on this device signs in for the first time.
+
+       An admin adjustment (adminAt moved forward on the server) wins: the
+       account's hearts, gems and XP are taken as they are, so a gift or a
+       penalty is not merged back away by this device's older copy. */
     function mergeProgress(local, remote) {
         const base = Object.assign({
-            course: 'python', xp: 0, gems: 500, hearts: 5,
-            streak: 0, lastActive: null, completed: {},
+            course: 'python', xp: 0, gems: 500, hearts: 5, heartsAt: 0,
+            streak: 0, lastActive: null, completed: {}, adminAt: 0,
         }, remote || {});
         if (!local) return base;
 
@@ -95,11 +99,16 @@ const CLOUD = (() => {
         });
 
         const best = (a, b) => Math.max(Number(a) || 0, Number(b) || 0);
+        const adminChanged = Number(base.adminAt || 0) > Number(local.adminAt || 0);
         return {
             course: base.course || local.course || 'python',
-            xp: best(base.xp, local.xp),
-            gems: best(base.gems, local.gems),
-            hearts: best(base.hearts, local.hearts),
+            xp: adminChanged ? base.xp : best(base.xp, local.xp),
+            gems: adminChanged ? base.gems : best(base.gems, local.gems),
+            hearts: adminChanged ? base.hearts : best(base.hearts, local.hearts),
+            heartsAt: adminChanged
+                ? (base.heartsAt || 0)
+                : (base.heartsAt || local.heartsAt || 0),
+            adminAt: best(base.adminAt, local.adminAt),
             streak: best(base.streak, local.streak),
             lastActive: base.lastActive || local.lastActive || null,
             completed,
@@ -184,6 +193,15 @@ const CLOUD = (() => {
            403 for any account that is not on its admin list. */
         async adminOverview() {
             return request('/api/admin/overview');
+        },
+
+        /* Owner-only: give or take hearts, gems or XP on one account.
+           The Worker clamps the result and saves it as authoritative. */
+        async adminGrant(userId, changes) {
+            return request('/api/admin/grant', {
+                method: 'POST',
+                body: Object.assign({ userId }, changes || {}),
+            });
         },
 
         oauthUrl(provider) {
