@@ -128,7 +128,44 @@
 .admin-empty[hidden] { display: none; }
 .admin-foot { margin-top: 14px; border-top: 2px solid #F3F3F3; padding-top: 12px; }
 
+/* Give / take controls on each account row */
+.admin-grant {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    align-items: center;
+    min-width: 250px;
+}
+.grant-group { display: flex; align-items: center; gap: 4px; }
+.grant-title {
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    color: #AFAFAF;
+    margin-right: 2px;
+}
+.grant-btn {
+    font: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1;
+    min-width: 28px;
+    padding: 6px 7px;
+    border-radius: 8px;
+    border: 2px solid #E5E5E5;
+    border-bottom-width: 3px;
+    background: #fff;
+    color: #3C3C3C;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease;
+}
+.grant-btn:hover:not(:disabled) { border-color: #1CB0F6; color: #1CB0F6; }
+.grant-btn:disabled { opacity: 0.45; cursor: default; }
+.grant-group .grant-btn:last-child { border-color: #FFC800; color: #A97C00; }
+.grant-group .grant-btn:last-child:hover:not(:disabled) { border-color: #E5A800; color: #8A6400; }
+
 @media (max-width: 600px) {
     .admin-search { width: 100%; }
     .admin-refresh { width: 100%; justify-content: center; }
+    .admin-grant { min-width: 210px; gap: 4px 10px; }
 }
