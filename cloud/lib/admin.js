@@ -9,6 +9,7 @@
      from a terminal. Without that secret those routes answer 404.
 
      GET  /api/admin/overview  accounts + totals for the owner's page
+     POST /api/admin/grant     give or take one account's hearts, gems or XP
      GET  /api/admin/users     list accounts (no passwords or sessions)
      POST /api/admin/prune     { keep: ["email@example.com", …] }
                                delete every account not in that list
@@ -17,6 +18,7 @@
 import { reply, fail, readJson } from './http.js';
 import { safeEqual } from './crypto.js';
 import { currentSession } from './session.js';
+import { sanitizeState, saveProgress } from './progress.js';
 
 /* The addresses allowed into the admin page. ADMIN_EMAILS can hold a
    comma, space or semicolon separated list; the owner's address is the
@@ -52,17 +54,19 @@ export async function handleAdminOverview(request, env) {
     ).all();
 
     const weekAgo = Date.now() - 7 * 86400000;
-    const totals = { accounts: 0, verified: 0, learners: 0, lessons: 0, xp: 0, newThisWeek: 0 };
+    const totals = { accounts: 0, verified: 0, learners: 0, lessons: 0, xp: 0, gems: 0, hearts: 0, newThisWeek: 0 };
     const users = [];
 
     for (const row of rows.results || []) {
-        let xp = 0, streak = 0, gems = 0, lessons = 0, lastActive = null;
+        let xp = 0, streak = 0, gems = 0, hearts = 5, lessons = 0, lastActive = null;
         if (row.progress) {
             try {
                 const state = JSON.parse(row.progress);
                 xp = Math.max(0, Math.floor(Number(state.xp) || 0));
                 streak = Math.max(0, Math.floor(Number(state.streak) || 0));
                 gems = Math.max(0, Math.floor(Number(state.gems) || 0));
+                hearts = Math.min(5, Math.max(0, Math.floor(
+                    state.hearts === undefined ? 5 : Number(state.hearts) || 0)));
                 lastActive = typeof state.lastActive === 'string' ? state.lastActive : null;
                 lessons = Object.values(state.completed || {})
                     .reduce((total, ids) => total + (Array.isArray(ids) ? ids.length : 0), 0);
@@ -75,6 +79,8 @@ export async function handleAdminOverview(request, env) {
         if (lessons) totals.learners++;
         totals.lessons += lessons;
         totals.xp += xp;
+        totals.gems += gems;
+        totals.hearts += hearts;
 
         users.push({
             id: row.id,
@@ -85,6 +91,7 @@ export async function handleAdminOverview(request, env) {
             xp,
             streak,
             gems,
+            hearts,
             lessons,
             lastActive,
             progressUpdatedAt: row.updated_at || null,
@@ -97,6 +104,71 @@ export async function handleAdminOverview(request, env) {
         generatedAt: Date.now(),
         totals,
         users,
+    });
+}
+
+/* One account, one nudge: hearts, gems and XP move by a delta (positive to
+   give, negative to take), or `refill: true` fills the hearts back up. Every
+   result is clamped here, and adminAt is stamped so the learner's device
+   adopts the new numbers instead of merging its own copy back over them. */
+function deltaInt(value) {
+    const n = Math.floor(Number(value));
+    return Number.isFinite(n) ? n : 0;
+}
+
+function clampInt(value, min, max) {
+    return Math.min(max, Math.max(min, value));
+}
+
+export async function handleAdminGrant(request, env) {
+    const session = await currentSession(request, env);
+    if (!session) return fail(request, 401, 'Please sign in.');
+    if (!isAdminEmail(env, session.user.email)) {
+        return fail(request, 403, 'This page is only available to the site owner.');
+    }
+
+    const body = await readJson(request);
+    if (body.tooLarge) return fail(request, 413, 'That request is too large.');
+    if (body.invalid) return fail(request, 400, 'We couldn’t read that request.');
+
+    const value = body.value || {};
+    const userId = typeof value.userId === 'string' ? value.userId.trim() : '';
+    if (!userId) return fail(request, 400, 'Which account should change?');
+
+    const account = await env.DB.prepare('SELECT id FROM users WHERE id = ?')
+        .bind(userId).first();
+    if (!account) return fail(request, 404, 'That account does not exist.');
+
+    const row = await env.DB.prepare('SELECT data FROM progress WHERE user_id = ?')
+        .bind(userId).first();
+    let current = {};
+    if (row && row.data) {
+        try { current = JSON.parse(row.data) || {}; } catch { current = {}; }
+    }
+    const state = sanitizeState(current);
+
+    const refill = value.refill === true;
+    state.hearts = refill
+        ? 5
+        : clampInt(state.hearts + deltaInt(value.hearts), 0, 5);
+    state.gems = clampInt(state.gems + deltaInt(value.gems), 0, 1000000);
+    state.xp = clampInt(state.xp + deltaInt(value.xp), 0, 1000000);
+    /* Full hearts have no countdown; a part-empty bar keeps its existing
+       countdown, or starts one now. */
+    state.heartsAt = state.hearts >= 5 ? 0 : (state.heartsAt || Date.now());
+    state.adminAt = Date.now();
+
+    await saveProgress(env, userId, state);
+
+    return reply(request, {
+        ok: true,
+        user: {
+            id: userId,
+            hearts: state.hearts,
+            gems: state.gems,
+            xp: state.xp,
+            adminAt: state.adminAt,
+        },
     });
 }
 
