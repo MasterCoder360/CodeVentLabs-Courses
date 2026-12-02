@@ -22,6 +22,7 @@
      GET  /api/ping              health check
 
      GET  /api/admin/overview    accounts + totals (the owner's session)
+     POST /api/admin/grant       give/take hearts, gems or XP (owner's session)
      GET  /api/admin/users       list accounts   (X-Admin-Token)
      POST /api/admin/prune       delete accounts not in a keep list
 
@@ -40,10 +41,10 @@ import { currentSession } from './lib/session.js';
 import { sanitizeState, saveProgress } from './lib/progress.js';
 import { handleVerify, handleVerifyResend, handleForgot, handleReset } from './lib/tokens.js';
 import { handleOauthStart, handleOauthCallback, providerStatus } from './lib/oauth.js';
-import { handleAdminOverview, handleAdminUsers, handleAdminPrune } from './lib/admin.js';
+import { handleAdminOverview, handleAdminGrant, handleAdminUsers, handleAdminPrune } from './lib/admin.js';
 import { mailConfigured, siteUrl } from './lib/mail.js';
 
-const VERSION = '2';
+const VERSION = '3';
 
 async function handleSaveProgress(request, env) {
     const session = await currentSession(request, env);
@@ -100,6 +101,7 @@ export default {
             }
 
             if (url.pathname === '/api/admin/overview' && request.method === 'GET') return await handleAdminOverview(request, env);
+            if (url.pathname === '/api/admin/grant' && post) return await handleAdminGrant(request, env);
             if (url.pathname === '/api/admin/users' && request.method === 'GET') return await handleAdminUsers(request, env);
             if (url.pathname === '/api/admin/prune' && post) return await handleAdminPrune(request, env);
 
