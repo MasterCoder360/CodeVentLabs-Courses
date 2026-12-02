@@ -14,7 +14,7 @@
    on activate.
    ============================================================ */
 
-const VERSION = 'v10';
+const VERSION = 'v11';
 const CACHE = `cvl-${VERSION}`;
 
 /* The app shell. Each entry is optional on its own, so one missing
