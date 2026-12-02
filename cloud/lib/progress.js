@@ -19,6 +19,11 @@ export function sanitizeState(raw) {
         xp: clampInt(source.xp, 0, 1000000, 0),
         gems: clampInt(source.gems, 0, 1000000, 500),
         hearts: clampInt(source.hearts, 0, 5, 5),
+        /* When the countdown to the next heart started (ms), and when an
+           admin last changed this account's points (ms). Both are 0 when
+           unset; the year-2100 ceiling just keeps junk out. */
+        heartsAt: clampInt(source.heartsAt, 0, 4102444800000, 0),
+        adminAt: clampInt(source.adminAt, 0, 4102444800000, 0),
         streak: clampInt(source.streak, 0, 10000, 0),
         lastActive: typeof source.lastActive === 'string' && source.lastActive.length <= 40
             ? source.lastActive : null,
