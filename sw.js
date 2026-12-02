@@ -14,7 +14,7 @@
    on activate.
    ============================================================ */
 
-const VERSION = 'v8';
+const VERSION = 'v9';
 const CACHE = `cvl-${VERSION}`;
 
 /* The app shell. Each entry is optional on its own, so one missing
@@ -49,6 +49,8 @@ self.addEventListener('install', (event) => {
         await Promise.all(PRECACHE.map((url) =>
             cache.add(new Request(url, { cache: 'reload' })).catch(() => {})
         ));
+        // Take over at once so a deploy is never stuck behind an open tab.
+        await self.skipWaiting();
     })());
 });
 
@@ -70,7 +72,7 @@ function cacheable(request) {
     if (request.method !== 'GET') return false;
     const url = new URL(request.url);
     if (url.origin !== self.location.origin) return false;   // the API stays live
-    if (url.pathname.endsWith('/admin.html')) return false;  // owner page is never cached
+    if (url.pathname.includes('/admin')) return false;       // the owner page never uses the cache
     return true;
 }
 
