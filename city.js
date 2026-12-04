@@ -1198,6 +1198,14 @@ function closeCard() {
     card.setAttribute('aria-hidden', 'true');
 }
 
+if (card) {
+    const cardClose = card.querySelector('[data-close]');
+    if (cardClose) cardClose.addEventListener('click', closeCard);
+    window.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') closeCard();
+    });
+}
+
 function pick(event) {
     pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
     pointer.y = -(event.clientY / window.innerHeight) * 2 + 1;
