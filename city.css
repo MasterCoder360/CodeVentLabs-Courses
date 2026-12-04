@@ -1,0 +1,517 @@
+/* ============================================================
+   CodeVent City — page chrome
+
+   The 3D scene owns the whole window; everything here floats on
+   top of it. Only three pieces exist:
+
+   1. A small top bar (back to the courses, brand mark).
+   2. A title / hint block at the bottom left.
+   3. The control buttons and the HQ card.
+
+   Colours come from the course site (green #58CC02, cyan #1CB0F6,
+   amber #FFC800) so the city still feels like CodeVent Labs.
+   ============================================================ */
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+:root {
+    --green: #58CC02;
+    --green-dark: #46A302;
+    --cyan: #1CB0F6;
+    --amber: #FFC800;
+    --purple: #CE82FF;
+    --ink: #050b10;
+    --panel: rgba(8, 20, 26, 0.72);
+    --line: rgba(120, 220, 255, 0.18);
+    --text: #eaf7ff;
+    --muted: #9db6c4;
+}
+
+html,
+body {
+    height: 100%;
+    overflow: hidden;
+    background: var(--ink);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* a scrim along the bottom, so the title and hints stay readable
+   over the lit buildings */
+body::after {
+    content: '';
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 42vh;
+    z-index: 4;
+    pointer-events: none;
+    background: linear-gradient(to top, rgba(3, 8, 12, 0.86), rgba(3, 8, 12, 0.35) 42%, rgba(3, 8, 12, 0));
+}
+
+#stage {
+    position: fixed;
+    inset: 0;
+    cursor: grab;
+    touch-action: none;
+}
+
+#stage.dragging {
+    cursor: grabbing;
+}
+
+#stage canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+/* ---------- top bar ---------- */
+
+.city-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 22px;
+    pointer-events: none;
+}
+
+.city-bar > * {
+    pointer-events: auto;
+}
+
+.city-bar .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--text);
+    text-decoration: none;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+}
+
+.city-bar .brand img {
+    height: 30px;
+    width: auto;
+    filter: drop-shadow(0 0 12px rgba(88, 204, 2, 0.35));
+}
+
+.city-bar .brand span {
+    font-size: 15px;
+}
+
+.city-links {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.city-links a {
+    color: var(--text);
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 9px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: rgba(6, 16, 22, 0.55);
+    backdrop-filter: blur(10px);
+    transition: border-color 0.2s, color 0.2s, background 0.2s;
+}
+
+.city-links a:hover {
+    border-color: rgba(88, 204, 2, 0.65);
+    color: #b6ff86;
+}
+
+/* ---------- title + hints ---------- */
+
+.city-title {
+    position: fixed;
+    left: 22px;
+    bottom: 22px;
+    z-index: 5;
+    max-width: min(430px, calc(100vw - 44px));
+    pointer-events: none;
+}
+
+.city-title .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--green);
+    margin-bottom: 8px;
+}
+
+.city-title .eyebrow::before {
+    content: '';
+    width: 26px;
+    height: 1px;
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+}
+
+.city-title h1 {
+    font-size: clamp(30px, 5.4vw, 54px);
+    line-height: 0.95;
+    letter-spacing: -0.02em;
+    font-weight: 800;
+    text-shadow: 0 2px 30px rgba(0, 0, 0, 0.7);
+}
+
+.city-title h1 em {
+    font-style: normal;
+    color: transparent;
+    background: linear-gradient(92deg, #b6ff86, var(--green) 45%, var(--cyan));
+    -webkit-background-clip: text;
+    background-clip: text;
+}
+
+.city-title p {
+    margin-top: 10px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--muted);
+    max-width: 360px;
+}
+
+.city-hint {
+    margin-top: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    font-size: 11.5px;
+    color: #7f95a3;
+}
+
+.city-hint kbd {
+    font: inherit;
+    font-weight: 700;
+    color: #cdeaf7;
+    border: 1px solid rgba(140, 200, 230, 0.28);
+    border-radius: 5px;
+    padding: 1px 6px;
+    background: rgba(10, 24, 32, 0.7);
+}
+
+/* ---------- controls ---------- */
+
+.city-controls {
+    position: fixed;
+    right: 22px;
+    bottom: 22px;
+    z-index: 6;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+}
+
+.city-btn {
+    appearance: none;
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+    padding: 11px 17px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: rgba(6, 16, 22, 0.66);
+    backdrop-filter: blur(10px);
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    transition: transform 0.15s, border-color 0.2s, background 0.2s, color 0.2s;
+}
+
+.city-btn:hover {
+    border-color: rgba(88, 204, 2, 0.6);
+    background: rgba(10, 26, 20, 0.8);
+    transform: translateY(-1px);
+}
+
+.city-btn[aria-pressed='true'] {
+    border-color: rgba(88, 204, 2, 0.75);
+    color: #c9ffa4;
+    background: rgba(24, 60, 18, 0.55);
+}
+
+.city-btn .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 10px var(--green);
+}
+
+/* ---------- HQ card ---------- */
+
+.hq-card {
+    position: fixed;
+    right: 22px;
+    bottom: 92px;
+    z-index: 7;
+    width: min(330px, calc(100vw - 44px));
+    padding: 18px 18px 16px;
+    border-radius: 18px;
+    border: 1px solid rgba(88, 204, 2, 0.35);
+    background: linear-gradient(160deg, rgba(9, 26, 18, 0.94), rgba(6, 16, 22, 0.94));
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 40px rgba(88, 204, 2, 0.08) inset;
+    backdrop-filter: blur(14px);
+    transform-origin: bottom right;
+    transition: opacity 0.22s, transform 0.22s;
+}
+
+.hq-card[hidden] {
+    display: block;
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+    pointer-events: none;
+}
+
+.hq-card h2 {
+    font-size: 19px;
+    letter-spacing: -0.01em;
+    margin-bottom: 6px;
+}
+
+.hq-card h2 span {
+    color: var(--green);
+}
+
+.hq-card p {
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--muted);
+    margin-bottom: 14px;
+}
+
+.hq-card .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.hq-card .actions a {
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 800;
+    padding: 10px 15px;
+    border-radius: 999px;
+    color: #06140a;
+    background: linear-gradient(180deg, #6ede12, var(--green));
+    box-shadow: 0 3px 0 var(--green-dark);
+}
+
+.hq-card .actions a.ghost {
+    color: var(--text);
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--line);
+    box-shadow: none;
+}
+
+.hq-card .close {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 15px;
+    line-height: 1;
+}
+
+.hq-card .close:hover {
+    color: var(--text);
+    border-color: rgba(88, 204, 2, 0.5);
+}
+
+/* ---------- loader / fallback ---------- */
+
+.loader {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 16px;
+    background: radial-gradient(120% 90% at 50% 20%, #0a1b24 0%, #04090d 70%);
+    transition: opacity 0.7s ease;
+}
+
+.loader.done {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.loader .ring {
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    border: 2px solid rgba(88, 204, 2, 0.18);
+    border-top-color: var(--green);
+    animation: spin 0.9s linear infinite;
+}
+
+.loader p {
+    font-size: 12px;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: #7f95a3;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+.fallback {
+    position: fixed;
+    inset: 0;
+    z-index: 21;
+    display: grid;
+    place-content: center;
+    gap: 10px;
+    text-align: center;
+    padding: 30px;
+    background: #04090d;
+    line-height: 1.6;
+}
+
+.fallback[hidden] {
+    display: none;
+}
+
+.fallback h2 {
+    color: var(--green);
+}
+
+.fallback a {
+    color: var(--cyan);
+}
+
+/* ---------- small screens ---------- */
+
+@media (max-width: 720px) {
+    .city-bar {
+        padding: 12px 14px;
+    }
+
+    .city-bar .brand span {
+        display: none;
+    }
+
+    .city-links a {
+        padding: 8px 11px;
+        font-size: 12px;
+    }
+
+    .city-title {
+        left: 14px;
+        bottom: 14px;
+        max-width: calc(100vw - 28px);
+    }
+
+    .city-title p {
+        display: none;
+    }
+
+    .city-hint {
+        margin-top: 8px;
+        font-size: 10.5px;
+    }
+
+    .city-controls {
+        right: 14px;
+        bottom: 14px;
+        gap: 6px;
+    }
+
+    .city-btn {
+        padding: 9px 13px;
+        font-size: 12px;
+    }
+
+    .city-btn .label-long {
+        display: none;
+    }
+
+    .hq-card {
+        right: 14px;
+        left: 14px;
+        width: auto;
+        bottom: 78px;
+    }
+}
+
+/* ---------- thumb stick (touch only) ---------- */
+
+.stick {
+    display: none;
+}
+
+@media (pointer: coarse) {
+    .stick {
+        display: block;
+        position: fixed;
+        left: 18px;
+        bottom: 18px;
+        width: 116px;
+        height: 116px;
+        z-index: 6;
+        border-radius: 50%;
+        border: 1px solid rgba(120, 220, 255, 0.22);
+        background: radial-gradient(circle at 50% 50%, rgba(10, 26, 32, 0.72), rgba(6, 16, 22, 0.5));
+        backdrop-filter: blur(8px);
+        touch-action: none;
+    }
+
+    .stick .knob {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 48px;
+        height: 48px;
+        margin: -24px 0 0 -24px;
+        border-radius: 50%;
+        background: linear-gradient(180deg, #6ede12, var(--green));
+        box-shadow: 0 0 20px rgba(88, 204, 2, 0.45);
+        transition: transform 0.05s linear;
+    }
+
+    /* the joystick needs the room the title block was using */
+    .city-title {
+        display: none;
+    }
+
+    .city-controls {
+        bottom: 18px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .loader .ring {
+        animation-duration: 2.4s;
+    }
+}
