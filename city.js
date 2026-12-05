@@ -14,8 +14,10 @@
    -----------
    * drag to orbit, wheel / pinch to zoom
    * click the HQ sign to open the HQ card
-   * buttons: fly back to the hero view, stop the slow spin, and
-     switch the city between night and dusk
+   * buttons: jump back to the plaza, cycle the city through day,
+     dusk and night, and look up at HQ
+   * walking through the lit doors at the tower's base leaves the
+     city and opens the courses page
 
    Performance
    -----------
@@ -32,22 +34,35 @@ const CYAN = 0x1cb0f6;
 const AMBER = 0xffc800;
 const PURPLE = 0xce82ff;
 
+/* Three times of day. Each mood carries the sky, the key light and
+   the handful of surface tints that have to travel with it — bright
+   sunlit concrete by day, warm low light at dusk, neon after dark —
+   so switching is one lookup, not a pile of special cases. */
 const MOODS = {
-    night: {
-        bg: 0x04090d,
-        fog: 0x061118,
-        fogDensity: 0.0006,
-        skyTop: 0x071a2b,
-        skyHorizon: 0x0d2b33,
-        skyBottom: 0x02060a,
-        hemiSky: 0x2a4d6e,
-        hemiGround: 0x08141c,
-        hemiIntensity: 0.95,
-        sunColor: 0xa8dcff,
-        sunIntensity: 1.15,
-        exposure: 1.0,
-        stars: 0.9,
-        glow: 1.0
+    day: {
+        bg: 0xa8d3ea,
+        fog: 0xd7eaf4,
+        fogDensity: 0.00042,
+        skyTop: 0x7ec0ec,
+        skyHorizon: 0xf0f9fd,
+        skyBottom: 0xf9fdfe,
+        hemiSky: 0xdaf0ff,
+        hemiGround: 0x6d7f62,
+        hemiIntensity: 1.55,
+        sunColor: 0xfff3da,
+        sunIntensity: 3.1,
+        ambientColor: 0xbdd9ea,
+        ambientIntensity: 0.8,
+        exposure: 0.95,
+        stars: 0,
+        glow: 0.3,
+        windows: 0.16,
+        buildingColor: 0xffffff,
+        groundColor: 0xffffff,
+        groundEmissive: 0x24384a,
+        groundEmissiveIntensity: 0.08,
+        plazaColor: 0xc8d2cf,
+        playerLight: 5
     },
     dusk: {
         bg: 0x1a1020,
@@ -61,11 +76,49 @@ const MOODS = {
         hemiIntensity: 1.15,
         sunColor: 0xffc094,
         sunIntensity: 2.1,
+        ambientColor: 0x5a3a3a,
+        ambientIntensity: 0.45,
         exposure: 1.0,
         stars: 0.1,
-        glow: 0.72
+        glow: 0.72,
+        windows: 0.8,
+        buildingColor: 0xd6b8ae,
+        groundColor: 0xd8b8ae,
+        groundEmissive: 0x201420,
+        groundEmissiveIntensity: 0.4,
+        plazaColor: 0x8a7270,
+        playerLight: 18
+    },
+    night: {
+        bg: 0x04090d,
+        fog: 0x061118,
+        fogDensity: 0.0006,
+        skyTop: 0x071a2b,
+        skyHorizon: 0x0d2b33,
+        skyBottom: 0x02060a,
+        hemiSky: 0x2a4d6e,
+        hemiGround: 0x08141c,
+        hemiIntensity: 0.95,
+        sunColor: 0xa8dcff,
+        sunIntensity: 1.15,
+        ambientColor: 0x223344,
+        ambientIntensity: 0.35,
+        exposure: 1.0,
+        stars: 0.9,
+        glow: 1.0,
+        windows: 1.12,
+        buildingColor: 0x3f5464,
+        groundColor: 0x485860,
+        groundEmissive: 0x0a1a22,
+        groundEmissiveIntensity: 0.55,
+        plazaColor: 0x27383f,
+        playerLight: 26
     }
 };
+
+const DEFAULT_MOOD = 'day';
+const MOOD_ORDER = ['day', 'dusk', 'night'];
+const MOOD_LABELS = { day: 'Day', dusk: 'Dusk', night: 'Night' };
 
 const stage = document.getElementById('stage');
 const loader = document.getElementById('loader');
@@ -103,9 +156,12 @@ function finishTexture(canvas, repeat) {
     return tex;
 }
 
-/* Two textures from one layout: a dark facade with dim glass, and a
-   pure-black map where only the lit windows are bright. The second
-   one drives emissiveMap, so windows glow without lighting the wall. */
+/* Two textures from one layout: a light concrete facade with glass,
+   and a pure-black map where only the lit windows are bright. The
+   second one drives emissiveMap, so windows glow without lighting
+   the wall. The facade is painted light on purpose: each time of day
+   tints it (see applyMood), which is what turns the same buildings
+   from sunlit concrete by day into dark glass after dark. */
 function buildingTextures(cols, rows) {
     const W = 256, H = 512;
     const facade = canvas2d(W, H);
@@ -114,9 +170,9 @@ function buildingTextures(cols, rows) {
     const l = lit.ctx;
 
     const wall = f.createLinearGradient(0, 0, W, H);
-    wall.addColorStop(0, '#101c26');
-    wall.addColorStop(0.5, '#0a141c');
-    wall.addColorStop(1, '#0c1822');
+    wall.addColorStop(0, '#cfdde4');
+    wall.addColorStop(0.5, '#b7c9d3');
+    wall.addColorStop(1, '#c4d4dd');
     f.fillStyle = wall;
     f.fillRect(0, 0, W, H);
 
@@ -135,7 +191,7 @@ function buildingTextures(cols, rows) {
             const roll = rnd();
             const on = roll > 0.34;
 
-            f.fillStyle = on ? 'rgba(150, 220, 235, 0.62)' : 'rgba(24, 44, 56, 0.9)';
+            f.fillStyle = on ? 'rgba(40, 66, 82, 0.82)' : 'rgba(66, 94, 110, 0.68)';
             f.fillRect(x, y, w, h);
 
             if (on) {
@@ -152,7 +208,7 @@ function buildingTextures(cols, rows) {
     }
 
     /* A soft floor line every few rows reads as balconies. */
-    f.strokeStyle = 'rgba(120, 200, 225, 0.10)';
+    f.strokeStyle = 'rgba(88, 120, 136, 0.24)';
     f.lineWidth = 1;
     for (let j = 0; j < rows; j++) {
         f.beginPath();
@@ -238,14 +294,14 @@ function groundTexture() {
     const S = 512;
     const { canvas, ctx: g } = canvas2d(S, S);
 
-    g.fillStyle = '#070f14';
+    g.fillStyle = '#98a6ad';
     g.fillRect(0, 0, S, S);
 
     /* city blocks: slightly lighter pads in the four corners */
     const pad = 148;
     const padGrad = g.createLinearGradient(0, 0, 0, S);
-    padGrad.addColorStop(0, '#0d1c26');
-    padGrad.addColorStop(1, '#0a1520');
+    padGrad.addColorStop(0, '#b8c5cb');
+    padGrad.addColorStop(1, '#a7b5bc');
     g.fillStyle = padGrad;
     g.fillRect(0, 0, pad, pad);
     g.fillRect(S - pad, 0, pad, pad);
@@ -253,11 +309,11 @@ function groundTexture() {
     g.fillRect(S - pad, S - pad, pad, pad);
 
     /* the crossing roads through the middle of the tile */
-    g.fillStyle = '#060c11';
+    g.fillStyle = '#78858c';
     g.fillRect(0, S / 2 - 46, S, 92);
     g.fillRect(S / 2 - 46, 0, 92, S);
 
-    g.strokeStyle = 'rgba(80, 210, 255, 0.55)';
+    g.strokeStyle = 'rgba(240, 250, 255, 0.8)';
     g.lineWidth = 3;
     g.beginPath();
     g.moveTo(0, S / 2 - 46); g.lineTo(S, S / 2 - 46);
@@ -267,7 +323,7 @@ function groundTexture() {
     g.stroke();
 
     g.setLineDash([26, 26]);
-    g.strokeStyle = 'rgba(255, 205, 90, 0.5)';
+    g.strokeStyle = 'rgba(255, 208, 96, 0.85)';
     g.lineWidth = 2;
     g.beginPath();
     g.moveTo(0, S / 2); g.lineTo(S, S / 2);
@@ -293,6 +349,64 @@ function glowTexture() {
     return tex;
 }
 
+/* the HQ doors: glass panels lit from behind, so they read as the
+   one opening in the tower from the far end of the avenue */
+function doorTexture() {
+    const W = 256, H = 256;
+    const { canvas, ctx: g } = canvas2d(W, H);
+
+    const grad = g.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#f2fff6');
+    grad.addColorStop(0.35, '#9cf03f');
+    grad.addColorStop(0.72, '#2f9b06');
+    grad.addColorStop(1, '#0a2a12');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, W, H);
+
+    /* the two leaves and their handles */
+    g.strokeStyle = 'rgba(4, 22, 10, 0.55)';
+    g.lineWidth = 7;
+    g.beginPath();
+    g.moveTo(W / 2, 0);
+    g.lineTo(W / 2, H);
+    g.stroke();
+
+    g.fillStyle = 'rgba(240, 255, 244, 0.92)';
+    g.fillRect(W / 2 - 30, H * 0.46, 7, 40);
+    g.fillRect(W / 2 + 23, H * 0.46, 7, 40);
+
+    /* a strip of light across the top of the opening */
+    g.fillStyle = 'rgba(235, 255, 245, 0.8)';
+    g.fillRect(0, 0, W, 14);
+
+    return finishTexture(canvas);
+}
+
+function entranceSignTexture() {
+    const W = 1024, H = 192;
+    const { canvas, ctx: g } = canvas2d(W, H);
+
+    g.fillStyle = '#04120b';
+    g.fillRect(0, 0, W, H);
+
+    g.strokeStyle = '#58cc02';
+    g.lineWidth = 8;
+    g.strokeRect(6, 6, W - 12, H - 12);
+
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+
+    g.fillStyle = '#eafff2';
+    g.font = '800 86px -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif';
+    g.fillText('CODEVENT LABS', W / 2, H / 2 - 28);
+
+    g.fillStyle = '#8dffb0';
+    g.font = '700 44px -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif';
+    g.fillText('ENTER THE HQ  \u203a', W / 2, H / 2 + 56);
+
+    return finishTexture(canvas);
+}
+
 /* ---------- scene ---------- */
 
 let renderer;
@@ -308,12 +422,12 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = MOODS.night.exposure;
+renderer.toneMappingExposure = MOODS[DEFAULT_MOOD].exposure;
 stage.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(MOODS.night.bg);
-scene.fog = new THREE.FogExp2(MOODS.night.fog, MOODS.night.fogDensity);
+scene.background = new THREE.Color(MOODS[DEFAULT_MOOD].bg);
+scene.fog = new THREE.FogExp2(MOODS[DEFAULT_MOOD].fog, MOODS[DEFAULT_MOOD].fogDensity);
 
 const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 1, 3000);
 
@@ -322,9 +436,9 @@ const GLOW = glowTexture();
 
 /* sky dome — a vertical gradient, drawn without lighting or fog */
 const skyUniforms = {
-    topColor: { value: new THREE.Color(MOODS.night.skyTop) },
-    horizonColor: { value: new THREE.Color(MOODS.night.skyHorizon) },
-    bottomColor: { value: new THREE.Color(MOODS.night.skyBottom) }
+    topColor: { value: new THREE.Color(MOODS[DEFAULT_MOOD].skyTop) },
+    horizonColor: { value: new THREE.Color(MOODS[DEFAULT_MOOD].skyHorizon) },
+    bottomColor: { value: new THREE.Color(MOODS[DEFAULT_MOOD].skyBottom) }
 };
 const sky = new THREE.Mesh(
     new THREE.SphereGeometry(1400, 32, 20),
@@ -386,14 +500,21 @@ scene.add(stars);
 
 /* ---------- lights ---------- */
 
-const hemi = new THREE.HemisphereLight(MOODS.night.hemiSky, MOODS.night.hemiGround, MOODS.night.hemiIntensity);
+const hemi = new THREE.HemisphereLight(
+    MOODS[DEFAULT_MOOD].hemiSky,
+    MOODS[DEFAULT_MOOD].hemiGround,
+    MOODS[DEFAULT_MOOD].hemiIntensity
+);
 scene.add(hemi);
 
-const sun = new THREE.DirectionalLight(MOODS.night.sunColor, MOODS.night.sunIntensity);
-sun.position.set(-180, 260, 140);
+const sun = new THREE.DirectionalLight(MOODS[DEFAULT_MOOD].sunColor, MOODS[DEFAULT_MOOD].sunIntensity);
+sun.position.set(-180, 300, 160);
 scene.add(sun);
 
-const ambient = new THREE.AmbientLight(0x223344, 0.35);
+const ambient = new THREE.AmbientLight(
+    MOODS[DEFAULT_MOOD].ambientColor,
+    MOODS[DEFAULT_MOOD].ambientIntensity
+);
 scene.add(ambient);
 
 const crownLight = new THREE.PointLight(BRAND, 4200, 420, 2);
@@ -402,28 +523,40 @@ scene.add(crownLight);
 
 /* ---------- ground ---------- */
 
-const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(1250, 1250),
-    new THREE.MeshStandardMaterial({
-        map: groundTexture(),
-        color: 0xbfd6e2,
-        roughness: 0.82,
-        metalness: 0.25,
-        emissive: 0x0a1a22,
-        emissiveIntensity: 0.9
-    })
-);
+const groundMat = new THREE.MeshStandardMaterial({
+    map: groundTexture(),
+    color: MOODS[DEFAULT_MOOD].groundColor,
+    roughness: 0.82,
+    metalness: 0.25,
+    emissive: MOODS[DEFAULT_MOOD].groundEmissive,
+    emissiveIntensity: MOODS[DEFAULT_MOOD].groundEmissiveIntensity
+});
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(1250, 1250), groundMat);
 ground.rotation.x = -Math.PI / 2;
 scene.add(ground);
 
 /* the plaza the tower stands on */
-const plaza = new THREE.Mesh(
-    new THREE.CircleGeometry(150, 128),
-    new THREE.MeshStandardMaterial({ color: 0x13272f, roughness: 0.55, metalness: 0.45 })
-);
+const plazaMat = new THREE.MeshStandardMaterial({
+    color: MOODS[DEFAULT_MOOD].plazaColor,
+    roughness: 0.55,
+    metalness: 0.45
+});
+const plaza = new THREE.Mesh(new THREE.CircleGeometry(150, 128), plazaMat);
 plaza.rotation.x = -Math.PI / 2;
 plaza.position.y = 0.02;
 scene.add(plaza);
+
+/* every additive light in the city registers here, so the mood
+   switch can dim all of them at once under a bright sky */
+const glowMaterials = [];
+
+function registerGlow(mesh, opacity) {
+    mesh.material.transparent = true;
+    mesh.material.opacity = opacity;
+    mesh.material.userData.baseOpacity = opacity;
+    glowMaterials.push(mesh.material);
+    return mesh;
+}
 
 function glowRing(radius, thickness, colour, opacity, y) {
     const ring = new THREE.Mesh(
@@ -441,6 +574,7 @@ function glowRing(radius, thickness, colour, opacity, y) {
     );
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = y;
+    registerGlow(ring, opacity);
     return ring;
 }
 
@@ -539,6 +673,10 @@ BOX.translate(0, 0.5, 0);
 
 const dummy = new THREE.Object3D();
 
+/* facade materials, kept so daylight can tint concrete and turn the
+   window glow down without rebuilding the meshes */
+const buildingMats = [];
+
 Object.values(BUCKETS).forEach((bucket) => {
     if (!bucket.items.length) return;
     const tex = buildingTextures(bucket.cols, bucket.rows);
@@ -546,11 +684,12 @@ Object.values(BUCKETS).forEach((bucket) => {
         map: tex.map,
         emissiveMap: tex.emissiveMap,
         emissive: 0xffffff,
-        emissiveIntensity: 1.12,
+        emissiveIntensity: MOODS[DEFAULT_MOOD].windows,
         roughness: 0.55,
         metalness: 0.55,
-        color: 0xa9c4d2
+        color: MOODS[DEFAULT_MOOD].buildingColor
     });
+    buildingMats.push(material);
     const mesh = new THREE.InstancedMesh(BOX, material, bucket.items.length);
     mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
 
@@ -855,9 +994,128 @@ crownLight.position.y = 150 * HQ_SCALE;
 crownLight.distance = 900;
 crownLight.intensity = 11000;
 
-/* the player carries a small cold light, so the suit reads at night */
-const playerLight = new THREE.PointLight(0x9fe8ff, 26, 26, 2);
+/* the player carries a small cold light, so the suit reads after
+   dark (turned right down under a midday sky) */
+const playerLight = new THREE.PointLight(0x9fe8ff, MOODS[DEFAULT_MOOD].playerLight, 26, 2);
 scene.add(playerLight);
+
+/* ---------- the HQ entrance ---------- */
+
+/* The doors face straight down the avenue the player walks in on, so
+   getting into the tower means walking forward, not hunting for a
+   marker. Stepping through them opens the courses page. */
+const ENTRANCE_HALF_WIDTH = 10;
+const ENTRANCE_DEPTH = 17;
+const ENTRANCE_BACK_Z = TOWER_RADIUS + 3.5;
+const ENTRANCE_FRONT_Z = ENTRANCE_BACK_Z + ENTRANCE_DEPTH;
+const ENTRANCE_CENTER_Z = ENTRANCE_BACK_Z + ENTRANCE_DEPTH / 2;
+const ENTRANCE_TRIGGER_Z = ENTRANCE_BACK_Z + 6;
+
+const entrance = new THREE.Group();
+scene.add(entrance);
+
+const entranceMat = new THREE.MeshStandardMaterial({
+    color: 0x24424e,
+    roughness: 0.42,
+    metalness: 0.62,
+    emissive: 0x0a2029,
+    emissiveIntensity: 0.5
+});
+buildingMats.push(entranceMat);
+
+/* an open-fronted hall: only its inside faces are drawn, so the mouth
+   stays open and the lit doors show through from the street */
+const lobby = new THREE.Mesh(
+    new THREE.BoxGeometry(ENTRANCE_HALF_WIDTH * 2, 13, ENTRANCE_DEPTH),
+    new THREE.MeshStandardMaterial({
+        color: 0x0a1a20, roughness: 0.85, metalness: 0.3, side: THREE.BackSide
+    })
+);
+lobby.position.set(0, 6.5, ENTRANCE_CENTER_Z);
+entrance.add(lobby);
+
+/* side walls, which are solid to walk into as well as to look at */
+[-1, 1].forEach((side) => {
+    const wall = new THREE.Mesh(
+        new THREE.BoxGeometry(1.4, 13, ENTRANCE_DEPTH),
+        entranceMat
+    );
+    wall.position.set(side * (ENTRANCE_HALF_WIDTH + 0.7), 6.5, ENTRANCE_CENTER_Z);
+    entrance.add(wall);
+
+    COLLIDERS.push({
+        x: side * (ENTRANCE_HALF_WIDTH + 0.7),
+        z: ENTRANCE_CENTER_Z,
+        hw: 0.9,
+        hd: ENTRANCE_DEPTH / 2
+    });
+});
+
+/* roof slab and the lit lip along its front edge */
+const canopy = new THREE.Mesh(
+    new THREE.BoxGeometry(ENTRANCE_HALF_WIDTH * 2 + 4, 1.4, ENTRANCE_DEPTH + 2),
+    entranceMat
+);
+canopy.position.set(0, 13.3, ENTRANCE_CENTER_Z + 1);
+entrance.add(canopy);
+
+const canopyLip = new THREE.Mesh(
+    new THREE.BoxGeometry(ENTRANCE_HALF_WIDTH * 2 + 4.4, 0.45, 0.5),
+    trim
+);
+canopyLip.position.set(0, 12.7, ENTRANCE_FRONT_Z + 2);
+entrance.add(canopyLip);
+
+/* the doors themselves, set into the back of the hall */
+const doors = new THREE.Mesh(
+    new THREE.PlaneGeometry(13, 9.6),
+    new THREE.MeshBasicMaterial({ map: doorTexture(), toneMapped: false, fog: false })
+);
+doors.position.set(0, 4.9, ENTRANCE_BACK_Z + 0.16);
+entrance.add(doors);
+
+/* jambs and lintel around the opening */
+[-1, 1].forEach((side) => {
+    const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.5, 10.4, 0.6), trim);
+    jamb.position.set(side * 7.05, 5.2, doors.position.z + 0.2);
+    entrance.add(jamb);
+});
+
+const lintel = new THREE.Mesh(new THREE.BoxGeometry(14.6, 0.5, 0.6), trimCyan);
+lintel.position.set(0, 10.2, doors.position.z + 0.2);
+entrance.add(lintel);
+
+/* floor strips leading the player in */
+[-6.2, 6.2].forEach((x) => {
+    const strip = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.42, ENTRANCE_DEPTH - 2),
+        new THREE.MeshBasicMaterial({
+            color: 0x8dffb0,
+            transparent: true,
+            opacity: 0.55,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            toneMapped: false,
+            fog: false
+        })
+    );
+    strip.rotation.x = -Math.PI / 2;
+    strip.position.set(x, 0.09, ENTRANCE_CENTER_Z);
+    entrance.add(strip);
+    registerGlow(strip, 0.55);
+});
+
+/* the sign hanging over the doors */
+const entranceSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(20, 3.75),
+    new THREE.MeshBasicMaterial({ map: entranceSignTexture(), toneMapped: false, fog: false })
+);
+entranceSign.position.set(0, 16.4, ENTRANCE_FRONT_Z + 2.2);
+entrance.add(entranceSign);
+
+const entranceLight = new THREE.PointLight(BRAND, 700, 80, 2);
+entranceLight.position.set(0, 6, ENTRANCE_CENTER_Z - 2);
+entrance.add(entranceLight);
 
 /* ---------- the player ---------- */
 
@@ -1254,8 +1512,8 @@ document.querySelectorAll('[data-action]').forEach((button) => {
         if (action === 'lookup') lookUpAtTower();
         if (action === 'reset') backToPlaza();
         if (action === 'mood') {
-            const next = button.dataset.mood === 'dusk' ? 'night' : 'dusk';
-            applyMood(next);
+            const index = MOOD_ORDER.indexOf(button.dataset.mood);
+            applyMood(MOOD_ORDER[(index + 1) % MOOD_ORDER.length]);
         }
     });
 });
@@ -1281,16 +1539,68 @@ function applyMood(name) {
     sun.color.set(mood.sunColor);
     sun.intensity = mood.sunIntensity;
 
+    ambient.color.set(mood.ambientColor);
+    ambient.intensity = mood.ambientIntensity;
+
+    /* surfaces: sunlit concrete by day, glass and neon after dark */
+    groundMat.color.set(mood.groundColor);
+    groundMat.emissive.set(mood.groundEmissive);
+    groundMat.emissiveIntensity = mood.groundEmissiveIntensity;
+    plazaMat.color.set(mood.plazaColor);
+
+    buildingMats.forEach((material) => {
+        material.color.set(mood.buildingColor);
+        material.emissiveIntensity = mood.windows;
+    });
+    shaft.color.set(mood.buildingColor);
+    shaft.emissiveIntensity = 1.05 * mood.windows;
+
+    glowMaterials.forEach((material) => {
+        material.opacity = material.userData.baseOpacity * mood.glow;
+    });
+    carMat.opacity = 0.95 * mood.glow;
+
+    playerLight.intensity = mood.playerLight;
+
     renderer.toneMappingExposure = mood.exposure;
     starMat.opacity = mood.stars;
     starMat.visible = mood.stars > 0.02;
 
     if (moodBtn) {
+        const nextName = MOOD_ORDER[(MOOD_ORDER.indexOf(name) + 1) % MOOD_ORDER.length];
         moodBtn.dataset.mood = name;
+        moodBtn.setAttribute('aria-label', `Switch the city to ${MOOD_LABELS[nextName].toLowerCase()}`);
         const label = moodBtn.querySelector('.label-normal');
-        if (label) label.textContent = name === 'night' ? 'Dusk' : 'Night';
+        if (label) label.textContent = MOOD_LABELS[nextName];
     }
     document.body.dataset.mood = name;
+}
+
+/* ---------- entering the HQ ---------- */
+
+/* Walking into the doors is the entrance: no button to find, no
+   click target. The flash and the short pause give the page change a
+   visible moment instead of a hard cut. */
+let enteringHQ = false;
+
+function checkEntrance() {
+    if (enteringHQ) return;
+    if (player.position.z > ENTRANCE_TRIGGER_Z) return;
+    if (player.position.z < ENTRANCE_BACK_Z - 1) return;
+    if (Math.abs(player.position.x) > ENTRANCE_HALF_WIDTH - 1) return;
+    if (player.position.y > 3) return;
+
+    enteringHQ = true;
+    keys.clear();
+    stickInput.x = 0;
+    stickInput.z = 0;
+    closeCard();
+    document.body.classList.add('entering-hq');
+    document.title = 'Entering CodeVent Labs\u2026';
+
+    window.setTimeout(() => {
+        window.location.href = 'index.html';
+    }, 620);
 }
 
 /* ---------- resize ---------- */
@@ -1353,6 +1663,7 @@ function frame() {
     /* run every frame too, so nothing can end up inside a wall after
        a teleport (the reset button) or a spawned-in overlap */
     resolveCollisions(player.position);
+    checkEntrance();
 
     /* ---- gravity ---- */
     verticalSpeed -= GRAVITY * dt;
@@ -1423,13 +1734,14 @@ function frame() {
 }
 
 player.rotation.y = heading;
-applyMood('night');
+applyMood(DEFAULT_MOOD);
 resize();
 frame();
 
 requestAnimationFrame(() => {
     requestAnimationFrame(() => {
         loader.classList.add('done');
+        loader.classList.add('ready');
         stage.classList.add('ready');
     });
 });
