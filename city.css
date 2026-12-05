@@ -55,6 +55,22 @@ body::after {
     background: linear-gradient(to top, rgba(3, 8, 12, 0.86), rgba(3, 8, 12, 0.35) 42%, rgba(3, 8, 12, 0));
 }
 
+/* walking into the HQ doors: one green flash, then the courses page */
+body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 12;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(120% 90% at 50% 62%, rgba(219, 255, 224, 0.95), rgba(88, 204, 2, 0.85) 45%, rgba(4, 20, 10, 0.98));
+    transition: opacity 0.42s ease;
+}
+
+body.entering-hq::before {
+    opacity: 1;
+}
+
 #stage {
     position: fixed;
     inset: 0;

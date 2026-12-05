@@ -20,9 +20,9 @@
     <link rel="icon" href="favicon.ico" sizes="any">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
-    <link rel="stylesheet" href="city.css">
+    <link rel="stylesheet" href="city.css?v=14">
 </head>
-<body data-mood="night">
+<body data-mood="day">
 
     <div id="stage" aria-label="CodeVent City, an interactive 3D city"></div>
 
@@ -42,7 +42,7 @@
     <div class="city-title">
         <div class="eyebrow">District 01</div>
         <h1>CodeVent <em>City</em></h1>
-        <p>You are on the plaza. Walk the streets, then look up — headquarters runs off the top of the screen.</p>
+        <p>Walk the avenue to the lit doors at the base of HQ to step into the courses — or look up, the tower runs off the top of the screen.</p>
         <div class="city-hint">
             <span><kbd>WASD</kbd> walk</span>
             <span><kbd>Shift</kbd> run</span>
@@ -60,7 +60,7 @@
         <button class="city-btn" type="button" data-action="reset">
             <span>Back to plaza</span>
         </button>
-        <button class="city-btn" type="button" data-action="mood" id="moodBtn" data-mood="night">
+        <button class="city-btn" type="button" data-action="mood" id="moodBtn" data-mood="day" aria-label="Switch the city to dusk">
             <span class="label-normal">Dusk</span>
         </button>
     </div>
@@ -100,7 +100,7 @@
         }
     }
     </script>
-    <script type="module" src="city.js"></script>
+    <script type="module" src="city.js?v=14"></script>
     <script src="pwa.js" defer></script>
 </body>
 </html>
