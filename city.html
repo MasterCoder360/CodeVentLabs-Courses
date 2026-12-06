@@ -20,7 +20,7 @@
     <link rel="icon" href="favicon.ico" sizes="any">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
-    <link rel="stylesheet" href="city.css?v=14">
+    <link rel="stylesheet" href="city.css?v=15">
 </head>
 <body data-mood="day">
 
@@ -38,21 +38,46 @@
         </nav>
     </header>
 
+    <!-- ===== combat HUD ===== -->
+    <aside class="city-hud" id="cityHud" aria-label="Suit and blaster status">
+        <div class="hud-row">
+            <span>Suit integrity</span>
+            <span class="hud-value" id="healthValue">100%</span>
+        </div>
+        <div class="hud-bar"><i id="healthFill" data-level="high"></i></div>
+        <div class="hud-stats">
+            <div><strong id="bugCount">0</strong><span>bugs live</span></div>
+            <div><strong id="bugScore">0</strong><span>disabled</span></div>
+        </div>
+        <div class="hud-blaster" id="blasterChip" data-state="offline">
+            <span class="led"></span>
+            <span id="blasterText">Laser offline — answer 3 questions</span>
+        </div>
+    </aside>
+
     <!-- ===== title ===== -->
     <div class="city-title">
         <div class="eyebrow">District 01</div>
         <h1>CodeVent <em>City</em></h1>
-        <p>Walk the avenue to the lit doors at the base of HQ to step into the courses — or look up, the tower runs off the top of the screen.</p>
+        <p>Walk the avenue to the lit doors at the base of HQ to step into the courses — or look up, the tower runs off the top of the screen. Red bugs are crawling the street: answer three Python questions to charge the laser, then shut them down.</p>
         <div class="city-hint">
             <span><kbd>WASD</kbd> walk</span>
             <span><kbd>Shift</kbd> run</span>
             <span><kbd>Space</kbd> jump</span>
             <span><kbd>Drag</kbd> look</span>
+            <span><kbd>Click</kbd> / <kbd>F</kbd> fire laser</span>
         </div>
     </div>
 
     <!-- ===== controls ===== -->
     <div class="city-controls">
+        <button class="city-btn" type="button" data-action="fire" id="fireBtn">
+            <span class="dot fire"></span>
+            <span>Fire laser</span>
+        </button>
+        <button class="city-btn" type="button" data-action="charge">
+            <span>Charge blaster</span>
+        </button>
         <button class="city-btn" type="button" data-action="lookup">
             <span class="dot"></span>
             <span>Look up at HQ</span>
@@ -64,6 +89,20 @@
             <span class="label-normal">Dusk</span>
         </button>
     </div>
+
+    <!-- ===== blaster charge quiz ===== -->
+    <aside class="quiz-card" id="quizCard" hidden aria-hidden="true" aria-labelledby="quizTitle">
+        <button class="close" type="button" data-quiz-close aria-label="Close">&times;</button>
+        <div class="quiz-top">
+            <span class="quiz-kicker">Blaster core</span>
+            <div class="quiz-pips" id="quizPips"><i></i><i></i><i></i></div>
+        </div>
+        <h2 id="quizTitle">Answer 3 to charge</h2>
+        <p class="quiz-prompt" id="quizPrompt">Three questions you have already met in the course.</p>
+        <pre class="quiz-code" id="quizCode" hidden></pre>
+        <div class="quiz-options" id="quizOptions"></div>
+        <p class="quiz-feedback" id="quizFeedback" aria-live="polite"></p>
+    </aside>
 
     <!-- thumb stick, shown on touch screens only -->
     <div class="stick" id="stick" aria-hidden="true">
@@ -80,6 +119,9 @@
             <a href="install.html" class="ghost">Get the app</a>
         </div>
     </aside>
+
+    <div class="damage" id="damage" aria-hidden="true"></div>
+    <div class="city-toast" id="toast" role="status" aria-live="polite"></div>
 
     <!-- ===== loader / fallback ===== -->
     <div class="loader" id="loader">
@@ -100,7 +142,7 @@
         }
     }
     </script>
-    <script type="module" src="city.js?v=14"></script>
+    <script type="module" src="city.js?v=15"></script>
     <script src="pwa.js" defer></script>
 </body>
 </html>

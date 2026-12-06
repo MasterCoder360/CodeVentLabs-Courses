@@ -343,7 +343,8 @@ body.entering-hq::before {
     box-shadow: none;
 }
 
-.hq-card .close {
+.hq-card .close,
+.quiz-card .close {
     position: absolute;
     top: 10px;
     right: 10px;
@@ -358,9 +359,342 @@ body.entering-hq::before {
     line-height: 1;
 }
 
-.hq-card .close:hover {
+.hq-card .close:hover,
+.quiz-card .close:hover {
     color: var(--text);
     border-color: rgba(88, 204, 2, 0.5);
+}
+
+/* ---------- combat HUD ---------- */
+
+.city-hud {
+    position: fixed;
+    top: 74px;
+    right: 22px;
+    z-index: 6;
+    width: 236px;
+    padding: 12px 13px;
+    border-radius: 16px;
+    border: 1px solid var(--line);
+    background: rgba(6, 16, 22, 0.7);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.42);
+}
+
+.hud-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.hud-row .hud-value {
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    color: var(--text);
+}
+
+.hud-bar {
+    margin: 6px 0 10px;
+    height: 7px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+}
+
+.hud-bar i {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #6ede12, var(--green));
+    box-shadow: 0 0 12px rgba(88, 204, 2, 0.55);
+    transition: width 0.25s ease, background 0.25s ease;
+}
+
+.hud-bar i[data-level='mid'] {
+    background: linear-gradient(90deg, #ffd84d, var(--amber));
+    box-shadow: 0 0 12px rgba(255, 200, 0, 0.5);
+}
+
+.hud-bar i[data-level='low'] {
+    background: linear-gradient(90deg, #ff6b6b, #e02c2c);
+    box-shadow: 0 0 12px rgba(255, 60, 60, 0.6);
+}
+
+.hud-stats {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 9px;
+}
+
+.hud-stats div {
+    flex: 1;
+    padding: 6px 8px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.hud-stats strong {
+    display: block;
+    font-size: 17px;
+    line-height: 1.1;
+    color: #ff9aa2;
+}
+
+.hud-stats div:last-child strong {
+    color: #b6ff86;
+}
+
+.hud-stats span {
+    font-size: 9.5px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.hud-blaster {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 9px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 90, 90, 0.3);
+    background: rgba(60, 10, 14, 0.5);
+    color: #ffb3b3;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.hud-blaster .led {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #ff4d4d;
+    box-shadow: 0 0 10px #ff4d4d;
+}
+
+.hud-blaster[data-state='ready'] {
+    border-color: rgba(28, 176, 246, 0.5);
+    background: rgba(6, 40, 56, 0.6);
+    color: #b8f0ff;
+}
+
+.hud-blaster[data-state='ready'] .led {
+    background: #58f0ff;
+    box-shadow: 0 0 12px #58f0ff;
+}
+
+/* a red bite around the edges of the screen */
+.damage {
+    position: fixed;
+    inset: 0;
+    z-index: 11;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.24s ease;
+    background: radial-gradient(110% 80% at 50% 55%, rgba(255, 40, 40, 0) 38%, rgba(255, 30, 30, 0.55) 100%);
+}
+
+.damage.show {
+    opacity: 1;
+    transition-duration: 0.06s;
+}
+
+/* one-line messages: laser charged, bug shut down, suit rebooted */
+.city-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 118px;
+    z-index: 9;
+    max-width: calc(100vw - 36px);
+    padding: 10px 16px;
+    border-radius: 999px;
+    border: 1px solid rgba(120, 240, 255, 0.35);
+    background: rgba(4, 18, 24, 0.88);
+    color: #cdf6ff;
+    font-size: 12.5px;
+    font-weight: 700;
+    line-height: 1.4;
+    text-align: center;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-50%, 8px);
+    transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.city-toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
+
+/* ---------- blaster charge quiz ---------- */
+
+.quiz-card {
+    position: fixed;
+    right: 22px;
+    bottom: 92px;
+    z-index: 8;
+    width: min(400px, calc(100vw - 44px));
+    padding: 16px 17px 15px;
+    border-radius: 18px;
+    border: 1px solid rgba(28, 176, 246, 0.45);
+    background: linear-gradient(160deg, rgba(6, 24, 36, 0.96), rgba(4, 12, 18, 0.96));
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6), 0 0 40px rgba(28, 176, 246, 0.12) inset;
+    backdrop-filter: blur(14px);
+    transform-origin: bottom right;
+    transition: opacity 0.22s, transform 0.22s;
+}
+
+.quiz-card[hidden] {
+    display: block;
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+    pointer-events: none;
+}
+
+.quiz-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-right: 26px;
+}
+
+.quiz-kicker {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--cyan);
+}
+
+.quiz-pips {
+    display: flex;
+    gap: 5px;
+}
+
+.quiz-pips i {
+    width: 22px;
+    height: 5px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.13);
+    transition: background 0.2s, box-shadow 0.2s;
+}
+
+.quiz-pips i.on {
+    background: linear-gradient(90deg, #58f0ff, var(--cyan));
+    box-shadow: 0 0 10px rgba(88, 240, 255, 0.6);
+}
+
+.quiz-card h2 {
+    margin: 8px 0 4px;
+    font-size: 17px;
+    letter-spacing: -0.01em;
+}
+
+.quiz-prompt {
+    margin-bottom: 8px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #cfe6f2;
+}
+
+.quiz-code {
+    margin: 0 0 10px;
+    padding: 9px 11px;
+    border-radius: 10px;
+    border: 1px solid rgba(120, 220, 255, 0.14);
+    background: rgba(0, 0, 0, 0.45);
+    color: #b6ff86;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+}
+
+.quiz-code[hidden] {
+    display: none;
+}
+
+.quiz-options {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.quiz-option {
+    appearance: none;
+    cursor: pointer;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    text-align: left;
+    color: var(--text);
+    padding: 10px 12px;
+    border-radius: 11px;
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.05);
+    transition: border-color 0.18s, background 0.18s, transform 0.12s;
+}
+
+.quiz-option:hover {
+    border-color: rgba(28, 176, 246, 0.6);
+    background: rgba(10, 40, 56, 0.75);
+}
+
+.quiz-option.correct {
+    border-color: rgba(88, 204, 2, 0.8);
+    background: rgba(24, 60, 18, 0.8);
+    color: #d4ffb4;
+}
+
+.quiz-option.wrong {
+    border-color: rgba(255, 80, 80, 0.8);
+    background: rgba(70, 12, 18, 0.8);
+    color: #ffc0c0;
+    animation: quiz-shake 0.32s ease;
+}
+
+@keyframes quiz-shake {
+    25% { transform: translateX(-4px); }
+    50% { transform: translateX(4px); }
+    75% { transform: translateX(-2px); }
+}
+
+.quiz-feedback {
+    min-height: 16px;
+    margin-top: 9px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--muted);
+}
+
+.quiz-feedback.good { color: #b6ff86; }
+.quiz-feedback.bad { color: #ff9d9d; }
+
+.city-btn .dot.fire {
+    background: #ff5d5d;
+    box-shadow: 0 0 10px #ff5d5d;
+}
+
+.city-btn[data-charged='true'] {
+    border-color: rgba(88, 240, 255, 0.6);
+    background: rgba(8, 42, 56, 0.7);
+    color: #c8f6ff;
+}
+
+.city-btn[data-charged='true'] .dot.fire {
+    background: #58f0ff;
+    box-shadow: 0 0 12px #58f0ff;
 }
 
 /* ---------- loader / fallback ---------- */
@@ -479,6 +813,27 @@ body.entering-hq::before {
         width: auto;
         bottom: 78px;
     }
+
+    .city-hud {
+        top: 62px;
+        right: 14px;
+        width: 196px;
+        padding: 10px 11px;
+    }
+
+    .quiz-card {
+        right: 14px;
+        left: 14px;
+        width: auto;
+        bottom: 78px;
+        max-height: 62vh;
+        overflow-y: auto;
+    }
+
+    .city-toast {
+        bottom: 150px;
+        font-size: 12px;
+    }
 }
 
 /* ---------- thumb stick (touch only) ---------- */
@@ -523,6 +878,14 @@ body.entering-hq::before {
 
     .city-controls {
         bottom: 18px;
+    }
+
+    /* the (hidden) title block used to sit under the HUD */
+    .city-hud {
+        left: 14px;
+        right: auto;
+        top: 62px;
+        width: 200px;
     }
 }
 
