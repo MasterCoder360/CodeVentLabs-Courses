@@ -18,6 +18,9 @@
      dusk and night, and look up at HQ
    * walking through the lit doors at the tower's base leaves the
      city and opens the courses page
+   * red bugs crawl the avenue; the laser that shuts them down is
+     charged by answering three Python questions from the course
+   * click or press F to fire once the blaster is charged
 
    Performance
    -----------
@@ -1468,7 +1471,13 @@ function pick(event) {
     pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
     pointer.y = -(event.clientY / window.innerHeight) * 2 + 1;
     raycaster.setFromCamera(pointer, camera);
-    if (raycaster.intersectObjects(signPlanes, false).length) openCard();
+    if (raycaster.intersectObjects(signPlanes, false).length) {
+        openCard();
+        return;
+    }
+
+    /* a click anywhere else on the city is a shot */
+    fireLaser();
 }
 
 /* ---------- HUD actions ---------- */
@@ -1511,6 +1520,8 @@ document.querySelectorAll('[data-action]').forEach((button) => {
         const action = button.dataset.action;
         if (action === 'lookup') lookUpAtTower();
         if (action === 'reset') backToPlaza();
+        if (action === 'fire') fireLaser();
+        if (action === 'charge') openQuiz();
         if (action === 'mood') {
             const index = MOOD_ORDER.indexOf(button.dataset.mood);
             applyMood(MOOD_ORDER[(index + 1) % MOOD_ORDER.length]);
@@ -1603,6 +1614,658 @@ function checkEntrance() {
     }, 620);
 }
 
+/* ============================================================
+   The bug invasion, the laser blaster and the charge quiz
+
+   Red bugs crawl the avenue and bite the suit on contact. The
+   blaster is dead until its core has been charged by answering
+   three Python questions from the course correctly; once charged
+   it stays charged, and one clean hit shuts a bug down. The quiz
+   pauses the swarm, so charging is never a race.
+   ============================================================ */
+
+const HEALTH_MAX = 100;
+const HEALTH_REGEN = 4;
+const HEAL_DELAY = 6;
+const BUG_COUNT = 8;
+const BUG_BITE = 11;
+const QUIZ_NEEDED = 3;
+
+let health = HEALTH_MAX;
+let score = 0;
+let sinceHurt = HEAL_DELAY;
+let damageTimer = 0;
+let toastTimer = 0;
+let lastLive = -1;
+
+const hudFill = document.getElementById('healthFill');
+const hudValue = document.getElementById('healthValue');
+const hudLive = document.getElementById('bugCount');
+const hudScore = document.getElementById('bugScore');
+const hudBlaster = document.getElementById('blasterChip');
+const hudBlasterText = document.getElementById('blasterText');
+const damageFlash = document.getElementById('damage');
+const toastEl = document.getElementById('toast');
+const fireBtn = document.getElementById('fireBtn');
+
+const quizCard = document.getElementById('quizCard');
+const quizPrompt = document.getElementById('quizPrompt');
+const quizCode = document.getElementById('quizCode');
+const quizOptions = document.getElementById('quizOptions');
+const quizFeedback = document.getElementById('quizFeedback');
+const quizPips = document.getElementById('quizPips');
+
+/* ---------- HUD ---------- */
+
+function updateHud() {
+    const percent = Math.max(0, Math.round((health / HEALTH_MAX) * 100));
+
+    if (hudFill) {
+        hudFill.style.width = `${percent}%`;
+        hudFill.dataset.level = percent < 30 ? 'low' : percent < 60 ? 'mid' : 'high';
+    }
+    if (hudValue) hudValue.textContent = `${percent}%`;
+    if (hudLive) hudLive.textContent = String(bugs.filter((bug) => bug.alive).length);
+    if (hudScore) hudScore.textContent = String(score);
+
+    if (hudBlaster) hudBlaster.dataset.state = blasterReady ? 'ready' : 'offline';
+    if (hudBlasterText) {
+        hudBlasterText.textContent = blasterReady
+            ? 'Laser charged — click to fire'
+            : 'Laser offline — answer 3 questions';
+    }
+    if (fireBtn) fireBtn.dataset.charged = blasterReady ? 'true' : 'false';
+}
+
+function toast(message) {
+    if (!toastEl) return;
+    toastEl.textContent = message;
+    toastEl.classList.add('show');
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => toastEl.classList.remove('show'), 2600);
+}
+
+/* ---------- the blaster in the player's hand ---------- */
+
+let blasterReady = false;
+let fireCooldown = 0;
+let aimTimer = 0;
+let aimBlend = 0;
+
+const blasterBodyMat = new THREE.MeshStandardMaterial({
+    color: 0x21343d, roughness: 0.34, metalness: 0.82
+});
+/* the barrel and the core are the parts that light up on charge */
+const blasterBarrelMat = new THREE.MeshBasicMaterial({ color: 0x2b3a44, toneMapped: false, fog: false });
+const blasterEnergyMat = new THREE.MeshBasicMaterial({ color: 0x3d4a52, toneMapped: false, fog: false });
+
+const blaster = new THREE.Group();
+/* the right shoulder group is the hand: the gun rides with its swing */
+blaster.position.set(0, -0.54, 0.1);
+blaster.rotation.x = 0.12;
+arms[1].add(blaster);
+
+const blasterBody = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.17, 0.4), blasterBodyMat);
+blasterBody.position.z = 0.16;
+blaster.add(blasterBody);
+
+const blasterGrip = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.22, 0.12), blasterBodyMat);
+blasterGrip.position.set(0, -0.16, 0.02);
+blasterGrip.rotation.x = -0.12;
+blaster.add(blasterGrip);
+
+const blasterBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.5, 10), blasterBarrelMat);
+blasterBarrel.rotation.x = Math.PI / 2;
+blasterBarrel.position.set(0, 0.02, 0.5);
+blaster.add(blasterBarrel);
+
+const blasterCell = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.11, 0.13), blasterEnergyMat);
+blasterCell.position.set(0, 0.11, 0.12);
+blaster.add(blasterCell);
+
+const blasterGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: GLOW, color: 0x8ff6ff, transparent: true, opacity: 0,
+    blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false
+}));
+blasterGlow.scale.set(0.9, 0.9, 1);
+blasterGlow.position.set(0, 0.02, 0.34);
+blaster.add(blasterGlow);
+
+const muzzleFlash = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: GLOW, color: 0xbdfaff, transparent: true, opacity: 0,
+    blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false
+}));
+muzzleFlash.scale.set(1.8, 1.8, 1);
+muzzleFlash.position.set(0, 0.02, 0.8);
+blaster.add(muzzleFlash);
+
+/* the shot itself: a thin tapered beam that lives for a few frames */
+const UP = new THREE.Vector3(0, 1, 0);
+let beamLife = 0;
+let muzzleLife = 0;
+
+const beamMat = new THREE.MeshBasicMaterial({
+    color: 0xa8fbff, transparent: true, opacity: 0,
+    blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false,
+    side: THREE.DoubleSide
+});
+const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.05, 1, 6, 1, true), beamMat);
+beam.visible = false;
+scene.add(beam);
+
+/* a short spark where a bug stops working */
+const hitFlash = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: GLOW, color: 0xff8f6a, transparent: true, opacity: 0,
+    blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false
+}));
+hitFlash.scale.set(6, 6, 1);
+hitFlash.visible = false;
+scene.add(hitFlash);
+let hitFlashLife = 0;
+
+function updateBeam(dt) {
+    if (beamLife > 0) {
+        beamLife -= dt;
+        beamMat.opacity = Math.max(0, beamLife / 0.16) * 0.92;
+        if (beamLife <= 0) beam.visible = false;
+    }
+    if (muzzleLife > 0) {
+        muzzleLife -= dt;
+        muzzleFlash.material.opacity = Math.max(0, muzzleLife / 0.09) * 0.95;
+    } else {
+        muzzleFlash.material.opacity = 0;
+    }
+    if (hitFlashLife > 0) {
+        hitFlashLife -= dt;
+        hitFlash.material.opacity = Math.max(0, hitFlashLife / 0.32) * 0.9;
+        hitFlash.scale.setScalar(6 + (0.32 - hitFlashLife) * 16);
+        if (hitFlashLife <= 0) hitFlash.visible = false;
+    }
+}
+
+function fireLaser() {
+    /* not charged yet: the panel explains what powers it up */
+    if (!blasterReady) {
+        if (!quizOpen) {
+            toast('Laser offline — answer 3 Python questions to charge it.');
+            openQuiz();
+        }
+        return;
+    }
+    if (fireCooldown > 0 || enteringHQ) return;
+
+    fireCooldown = 0.22;
+    aimTimer = 0.6;
+    beamLife = 0.16;
+    muzzleLife = 0.09;
+
+    /* shoot where the camera is looking, and turn the suit that way */
+    heading = Math.atan2(-Math.sin(cam.yaw), -Math.cos(cam.yaw));
+    player.rotation.y = heading;
+
+    const dir = new THREE.Vector3(Math.sin(heading), 0, Math.cos(heading));
+    const origin = new THREE.Vector3(
+        player.position.x + dir.x * 0.9,
+        player.position.y + 1.02,
+        player.position.z + dir.z * 0.9
+    );
+
+    /* nearest bug standing in the beam within arm's reach of it */
+    let target = null;
+    let targetDistance = Infinity;
+    bugs.forEach((bug) => {
+        if (!bug.alive || bug.dying > 0) return;
+        const dx = bug.group.position.x - origin.x;
+        const dz = bug.group.position.z - origin.z;
+        const along = dx * dir.x + dz * dir.z;
+        if (along <= 0.6 || along > 120) return;
+        const across = Math.hypot(dx - dir.x * along, dz - dir.z * along);
+        if (across > 1.8) return;
+        if (along < targetDistance) {
+            targetDistance = along;
+            target = bug;
+        }
+    });
+
+    const length = target ? targetDistance : 80;
+    beam.visible = true;
+    beam.position.copy(origin).addScaledVector(dir, length / 2);
+    beam.quaternion.setFromUnitVectors(UP, dir);
+    beam.scale.set(1, length, 1);
+
+    if (target) shutDown(target);
+}
+
+/* ---------- bugs ---------- */
+
+const bugBodyGeo = new THREE.IcosahedronGeometry(0.72, 0);
+const bugShellGeo = new THREE.SphereGeometry(0.68, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+const bugLegGeo = new THREE.BoxGeometry(0.09, 0.09, 0.8);
+const bugEyeGeo = new THREE.SphereGeometry(0.085, 8, 6);
+
+const bugBodyMat = new THREE.MeshStandardMaterial({
+    color: 0x7a1220, emissive: 0x3a0008, emissiveIntensity: 1.2, roughness: 0.42, metalness: 0.55
+});
+const bugShellMat = new THREE.MeshStandardMaterial({
+    color: 0xd61f35, emissive: 0x6b0010, emissiveIntensity: 0.9, roughness: 0.35, metalness: 0.4
+});
+const bugLegMat = new THREE.MeshStandardMaterial({
+    color: 0x3a0a12, emissive: 0x2a0006, emissiveIntensity: 0.8, roughness: 0.5, metalness: 0.6
+});
+const bugEyeMat = new THREE.MeshBasicMaterial({ color: 0xff3b3b, toneMapped: false, fog: false });
+
+function createBug() {
+    const group = new THREE.Group();
+    group.visible = false;
+    scene.add(group);
+
+    const body = new THREE.Mesh(bugBodyGeo, bugBodyMat);
+    body.position.y = 0.66;
+    group.add(body);
+
+    const shellMesh = new THREE.Mesh(bugShellGeo, bugShellMat);
+    shellMesh.position.y = 0.66;
+    shellMesh.scale.set(1.06, 0.92, 1.06);
+    group.add(shellMesh);
+
+    [-1, 1].forEach((side) => {
+        const eye = new THREE.Mesh(bugEyeGeo, bugEyeMat);
+        eye.position.set(side * 0.23, 0.74, 0.6);
+        group.add(eye);
+    });
+
+    /* six legs radiating from the shell, three to a side */
+    const legPivots = [];
+    [-1, 1].forEach((side) => {
+        [0.6, 1.45, 2.3].forEach((spread) => {
+            const pivot = new THREE.Group();
+            pivot.position.y = 0.6;
+            pivot.rotation.y = side * spread;
+            const leg = new THREE.Mesh(bugLegGeo, bugLegMat);
+            leg.position.set(0, -0.14, 0.52);
+            leg.rotation.x = -0.42;
+            pivot.add(leg);
+            group.add(pivot);
+            legPivots.push(pivot);
+        });
+    });
+
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: GLOW, color: 0xff3040, transparent: true, opacity: 0.5,
+        blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false
+    }));
+    glow.scale.set(3.2, 3.2, 1);
+    glow.position.y = 0.66;
+    group.add(glow);
+
+    return {
+        group,
+        legs: legPivots,
+        glow,
+        alive: false,
+        dying: 0,
+        phase: rnd() * 6.28,
+        speed: between(5.2, 7.2),
+        cooldown: 0,
+        respawnAt: 0
+    };
+}
+
+const bugs = [];
+for (let i = 0; i < BUG_COUNT; i++) bugs.push(createBug());
+
+/* they always arrive from down the street, never on top of the player */
+function spawnBug(bug) {
+    let x = player.position.x;
+    let z = player.position.z + 26;
+
+    for (let attempt = 0; attempt < 24; attempt++) {
+        const angle = rnd() * Math.PI * 2;
+        const distance = between(30, 58);
+        const px = player.position.x + Math.sin(angle) * distance;
+        const pz = player.position.z + Math.cos(angle) * distance;
+        if (Math.abs(px) > WORLD_BOUND - 6 || Math.abs(pz) > WORLD_BOUND - 6) continue;
+        if (Math.hypot(px, pz) < TOWER_RADIUS + 12) continue;
+        if (blockedAt(px, pz, 2.2)) continue;
+        x = px;
+        z = pz;
+        break;
+    }
+
+    bug.group.position.set(x, 0, z);
+    bug.group.rotation.set(0, rnd() * Math.PI * 2, 0);
+    bug.group.scale.setScalar(1);
+    bug.group.visible = true;
+    bug.alive = true;
+    bug.dying = 0;
+    bug.phase = rnd() * 6.28;
+    bug.cooldown = between(0.2, 1.1);
+}
+
+function shutDown(bug) {
+    bug.alive = false;
+    bug.dying = 0.45;
+    bug.cooldown = 0;
+    bug.respawnAt = elapsed + between(7, 12);
+    score += 1;
+
+    hitFlash.position.set(bug.group.position.x, 0.85, bug.group.position.z);
+    hitFlash.scale.setScalar(6);
+    hitFlash.material.opacity = 0.9;
+    hitFlash.visible = true;
+    hitFlashLife = 0.32;
+
+    updateHud();
+}
+
+function hurtPlayer(amount) {
+    health = Math.max(0, health - amount);
+    sinceHurt = 0;
+
+    if (damageFlash) {
+        damageFlash.classList.add('show');
+        window.clearTimeout(damageTimer);
+        damageTimer = window.setTimeout(() => damageFlash.classList.remove('show'), 150);
+    }
+
+    updateHud();
+    if (health <= 0) rebootSuit();
+}
+
+/* losing the suit is a soft reset: back to the plaza, swarm scattered */
+function rebootSuit() {
+    health = HEALTH_MAX;
+    sinceHurt = HEAL_DELAY;
+    backToPlaza();
+
+    bugs.forEach((bug) => {
+        if (!bug.alive) return;
+        bug.alive = false;
+        bug.dying = 0;
+        bug.group.visible = false;
+        bug.respawnAt = elapsed + between(3, 7);
+    });
+
+    toast('Suit rebooted at the plaza. Watch the avenue.');
+    updateHud();
+}
+
+function updateBugs(dt) {
+    let live = 0;
+
+    for (let i = 0; i < bugs.length; i++) {
+        const bug = bugs[i];
+
+        if (bug.dying > 0) {
+            bug.dying -= dt;
+            const shrink = Math.max(0.04, bug.dying / 0.45);
+            bug.group.scale.setScalar(shrink);
+            bug.group.rotation.y += dt * 9;
+            if (bug.dying <= 0) bug.group.visible = false;
+            continue;
+        }
+
+        if (!bug.alive) {
+            if (elapsed > bug.respawnAt) spawnBug(bug);
+            continue;
+        }
+
+        live += 1;
+        bug.phase += dt * (quizOpen ? 1.4 : 5.5);
+
+        const dx = player.position.x - bug.group.position.x;
+        const dz = player.position.z - bug.group.position.z;
+        const distance = Math.hypot(dx, dz) || 0.0001;
+
+        /* the quiz is a safe pause: the swarm scuttles in place */
+        if (!quizOpen && distance > 2.1) {
+            const step = bug.speed * dt;
+            bug.group.position.x += (dx / distance) * step;
+            bug.group.position.z += (dz / distance) * step;
+            resolveCollisions(bug.group.position);
+            bug.group.rotation.y = Math.atan2(dx, dz);
+        }
+
+        if (!quizOpen && distance < 2.5) {
+            bug.cooldown -= dt;
+            if (bug.cooldown <= 0) {
+                bug.cooldown = 0.85;
+                hurtPlayer(BUG_BITE);
+                bug.group.position.x -= (dx / distance) * 1.8;
+                bug.group.position.z -= (dz / distance) * 1.8;
+            }
+        }
+
+        /* scuttle: legs tap, the shell rides a little as it runs */
+        bug.group.position.y = Math.abs(Math.sin(bug.phase)) * 0.12;
+        bug.group.rotation.z = Math.sin(bug.phase * 0.5) * 0.05;
+        for (let l = 0; l < bug.legs.length; l++) {
+            bug.legs[l].rotation.x = Math.sin(bug.phase + l * 1.1) * 0.32;
+        }
+        bug.glow.material.opacity = 0.32 + Math.abs(Math.sin(elapsed * 3 + i)) * 0.28;
+    }
+
+    if (live !== lastLive) {
+        lastLive = live;
+        updateHud();
+    }
+
+    /* the suit patches itself once the bites stop landing */
+    sinceHurt += dt;
+    if (sinceHurt > HEAL_DELAY && health < HEALTH_MAX) {
+        health = Math.min(HEALTH_MAX, health + HEALTH_REGEN * dt);
+        updateHud();
+    }
+}
+
+/* ---------- the charge quiz ---------- */
+
+/* All from units 1 and 2: print, text, variables, maths, if/else,
+   range loops and naming. Three are drawn at random each attempt. */
+const QUESTION_BANK = [
+    {
+        prompt: 'What does this code show on the screen?',
+        code: 'print("Hi")',
+        options: ['Hi', '"Hi"', 'print', 'Nothing'],
+        answer: 0,
+        explain: 'print() shows what is inside the brackets. The quotes mark text; they are never shown.'
+    },
+    {
+        prompt: 'Which line puts the number 7 inside a variable called score?',
+        options: ['score = 7', '7 = score', 'score(7)', 'var score is 7'],
+        answer: 0,
+        explain: 'The name goes on the left of the equals sign, the value on the right.'
+    },
+    {
+        prompt: 'What does this code show?',
+        code: 'print(4 * 2)',
+        options: ['4 * 2', '42', '8', '6'],
+        answer: 2,
+        explain: 'There are no quotes, so Python does the maths first and shows 8.'
+    },
+    {
+        prompt: 'What does this code show?',
+        code: 'name = "Ada"\nprint("Hello, " + name)',
+        options: ['Hello, Ada', 'Hello, name', 'name', 'An error'],
+        answer: 0,
+        explain: 'Python swaps in what is inside the variable, so the text joins into Hello, Ada.'
+    },
+    {
+        prompt: 'What does this code show?',
+        code: 'age = 12\nif age > 10:\n    print("Big kid")\nelse:\n    print("Little kid")',
+        options: ['Big kid', 'Little kid', 'Both lines', 'An error'],
+        answer: 0,
+        explain: '12 is greater than 10, so only the if branch runs.'
+    },
+    {
+        prompt: 'What does this loop show?',
+        code: 'for i in range(3):\n    print(i)',
+        options: ['1 2 3', '0 1 2', '0 1 2 3', '3'],
+        answer: 1,
+        explain: 'range(3) counts 0, 1, 2: it starts at zero and stops before 3.'
+    },
+    {
+        prompt: 'Which of these is a valid variable name in Python?',
+        options: ['my score', '2cool', 'my_score', 'my-score'],
+        answer: 2,
+        explain: 'A name cannot start with a number or hold a space or a dash. Underscores are fine.'
+    },
+    {
+        prompt: 'What does this code show?',
+        code: 'print("2" + "3")',
+        options: ['5', '23', '2 + 3', 'An error'],
+        answer: 1,
+        explain: 'The quotes make both values text, so + joins them together instead of adding.'
+    }
+];
+
+let quizOpen = false;
+let quizQuestions = [];
+let quizProgress = 0;
+
+function shuffled(list) {
+    const copy = list.slice();
+    for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const swap = copy[i];
+        copy[i] = copy[j];
+        copy[j] = swap;
+    }
+    return copy;
+}
+
+function updatePips() {
+    if (!quizPips) return;
+    Array.from(quizPips.children).forEach((pip, index) => {
+        pip.classList.toggle('on', index < quizProgress);
+    });
+}
+
+function openQuiz() {
+    if (!quizCard) return;
+    if (blasterReady) {
+        toast('Laser already charged — click the city to fire.');
+        return;
+    }
+
+    quizQuestions = shuffled(QUESTION_BANK).slice(0, QUIZ_NEEDED);
+    quizProgress = 0;
+    quizOpen = true;
+    closeCard();
+    quizCard.hidden = false;
+    quizCard.setAttribute('aria-hidden', 'false');
+    updatePips();
+    renderQuestion();
+}
+
+function closeQuiz() {
+    if (!quizCard) return;
+    quizOpen = false;
+    quizCard.hidden = true;
+    quizCard.setAttribute('aria-hidden', 'true');
+}
+
+function renderQuestion() {
+    const question = quizQuestions[quizProgress];
+    if (!question) return;
+
+    if (quizPrompt) quizPrompt.textContent = question.prompt;
+    if (quizCode) {
+        if (question.code) {
+            quizCode.textContent = question.code;
+            quizCode.hidden = false;
+        } else {
+            quizCode.textContent = '';
+            quizCode.hidden = true;
+        }
+    }
+    if (quizFeedback) {
+        quizFeedback.className = 'quiz-feedback';
+        quizFeedback.textContent = '';
+    }
+    if (!quizOptions) return;
+    quizOptions.innerHTML = '';
+
+    let settled = false;
+
+    question.options.forEach((option, index) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'quiz-option';
+        button.textContent = option;
+
+        button.addEventListener('click', () => {
+            if (settled) return;
+
+            if (index === question.answer) {
+                settled = true;
+                button.classList.add('correct');
+                quizProgress += 1;
+                updatePips();
+
+                if (quizFeedback) {
+                    quizFeedback.className = 'quiz-feedback good';
+                    quizFeedback.textContent = quizProgress >= QUIZ_NEEDED
+                        ? 'Laser core charged!'
+                        : `Correct — cell ${quizProgress} of ${QUIZ_NEEDED} charged.`;
+                }
+
+                if (quizProgress >= QUIZ_NEEDED) {
+                    window.setTimeout(powerUpBlaster, 700);
+                } else {
+                    window.setTimeout(renderQuestion, 800);
+                }
+                return;
+            }
+
+            /* a wrong answer never reveals the right one: try again */
+            button.classList.add('wrong');
+            if (quizFeedback) {
+                quizFeedback.className = 'quiz-feedback bad';
+                quizFeedback.textContent = 'Not quite. Read the code again and try once more.';
+            }
+            window.setTimeout(() => button.classList.remove('wrong'), 620);
+        });
+
+        quizOptions.appendChild(button);
+    });
+}
+
+function powerUpBlaster() {
+    blasterReady = true;
+    closeQuiz();
+
+    blasterBarrelMat.color.set(0x58f0ff);
+    blasterEnergyMat.color.set(0x9dff4a);
+    blasterGlow.material.opacity = 0.55;
+
+    toast('Laser charged. Click the city or press F to fire.');
+    updateHud();
+}
+
+if (quizCard) {
+    const quizClose = quizCard.querySelector('[data-quiz-close]');
+    if (quizClose) quizClose.addEventListener('click', closeQuiz);
+    window.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') closeQuiz();
+    });
+}
+
+/* F fires without reaching for the mouse */
+window.addEventListener('keydown', (event) => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.key.toLowerCase() === 'f') fireLaser();
+});
+
+/* the swarm arrives a moment after the city is ready */
+function startInvasion() {
+    bugs.forEach((bug, index) => {
+        spawnBug(bug);
+        bug.cooldown = 0.4 + index * 0.2;
+    });
+    updateHud();
+}
+
 /* ---------- resize ---------- */
 
 function resize() {
@@ -1686,6 +2349,10 @@ function frame() {
     rig.position.y = -0.16 + Math.abs(swing) * 0.05 * walkAmp;
     rig.rotation.z = Math.sin(walkPhase * 0.5) * 0.02 * walkAmp;
 
+    /* the right arm lifts the blaster to aim just after a shot */
+    aimBlend += ((aimTimer > 0 ? 1 : 0) - aimBlend) * Math.min(1, dt * 12);
+    arms[1].rotation.x = arms[1].rotation.x * (1 - aimBlend) + (-1.48) * aimBlend;
+
     playerLight.position.set(player.position.x, player.position.y + 1.6, player.position.z);
 
     /* the shadow stays on the plaza and shrinks as the player rises */
@@ -1694,6 +2361,12 @@ function frame() {
     const shrink = THREE.MathUtils.clamp(1 - height * 0.25, 0.45, 1);
     shadow.scale.setScalar(shrink);
     shadow.material.opacity = 0.45 * shrink;
+
+    /* ---- bugs, blaster and the shot in the air ---- */
+    if (fireCooldown > 0) fireCooldown -= dt;
+    if (aimTimer > 0) aimTimer -= dt;
+    updateBeam(dt);
+    updateBugs(dt);
 
     /* ---- follow camera ---- */
     const behindX = Math.sin(cam.yaw);
@@ -1735,6 +2408,7 @@ function frame() {
 
 player.rotation.y = heading;
 applyMood(DEFAULT_MOOD);
+startInvasion();
 resize();
 frame();
 
