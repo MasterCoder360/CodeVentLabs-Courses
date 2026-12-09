@@ -44,6 +44,7 @@
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="paywall.css">
     <link rel="stylesheet" href="mascot.css">
+    <link rel="stylesheet" href="people.css?v=3">
 </head>
 <body class="courses-page">
 
@@ -422,58 +423,10 @@
         </div>
     </div>
 
-    <!-- ===== MASCOT (jumps in to celebrate or encourage) ===== -->
+    <!-- ===== MASCOT (a person waits, then cheers or gasps) ===== -->
     <div class="mascot-layer" id="mascotLayer" aria-hidden="true">
         <div class="mascot-bubble" id="mascotBubble">Bravo!</div>
-        <div class="mascot-figure">
-            <svg class="mascot-svg" viewBox="0 0 300 300" focusable="false">
-                <defs>
-                    <pattern id="rbScanlines" width="4" height="4" patternUnits="userSpaceOnUse">
-                        <line x1="0" y1="0" x2="4" y2="0" stroke="#000000" stroke-width="1.5" opacity="0.25"/>
-                    </pattern>
-                    <linearGradient id="rbMetal" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stop-color="#EAF2FF"/>
-                        <stop offset="50%" stop-color="#C3D6EC"/>
-                        <stop offset="100%" stop-color="#7E93AC"/>
-                    </linearGradient>
-                </defs>
-
-                <g class="rb-body">
-                    <rect x="145" y="45" width="10" height="30" rx="4" fill="#64748B"/>
-                    <circle class="rb-bulb" cx="150" cy="38" r="10" fill="#35D6FF"/>
-
-                    <rect x="35" y="125" width="18" height="60" rx="8" fill="#475569"/>
-                    <rect x="247" y="125" width="18" height="60" rx="8" fill="#475569"/>
-                    <rect x="40" y="138" width="6" height="34" rx="3" fill="#35D6FF"/>
-                    <rect x="254" y="138" width="6" height="34" rx="3" fill="#35D6FF"/>
-
-                    <rect x="50" y="75" width="200" height="160" rx="32" fill="url(#rbMetal)" stroke="#334155" stroke-width="4"/>
-
-                    <rect class="rb-frame" x="68" y="95" width="164" height="120" rx="20" fill="#090D16" stroke="#35D6FF" stroke-width="4"/>
-
-                    <g class="rb-code">
-                        <path d="M115 140 L95 155 L115 170" fill="none" stroke="#35D6FF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-                        <path d="M185 140 L205 155 L185 170" fill="none" stroke="#35D6FF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-                        <line x1="160" y1="135" x2="140" y2="175" stroke="#A855F7" stroke-width="6" stroke-linecap="round"/>
-                        <rect class="rb-cursor" x="142" y="190" width="16" height="4" rx="2" fill="#35D6FF"/>
-                    </g>
-
-                    <path class="rb-check" d="M115 157 L140 182 L190 130" fill="none" stroke="#58CC02" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
-
-                    <g class="rb-oops">
-                        <circle cx="126" cy="146" r="7" fill="#FF9600"/>
-                        <circle cx="174" cy="146" r="7" fill="#FF9600"/>
-                        <path d="M126 176 Q150 190 174 176" fill="none" stroke="#FF9600" stroke-width="7" stroke-linecap="round"/>
-                    </g>
-
-                    <rect x="68" y="95" width="164" height="120" rx="20" fill="url(#rbScanlines)" pointer-events="none"/>
-                    <path d="M85 103 L215 103 C220 103 223 106 223 111 L223 125 Q150 112 77 125 L77 111 C77 106 80 103 85 103 Z" fill="#FFFFFF" opacity="0.08"/>
-
-                    <rect x="115" y="235" width="70" height="16" rx="6" fill="#334155"/>
-                    <rect x="125" y="251" width="50" height="10" rx="4" fill="#1E293B"/>
-                </g>
-            </svg>
-        </div>
+        <div class="mascot-figure"></div>
     </div>
 
     <footer class="footer">
@@ -490,5 +443,6 @@
     <script src="lessons-units-6.js" defer></script>
     <script src="cloud.js" defer></script>
     <script src="script.js" defer></script>
+    <script src="people.js?v=3" defer></script>
 </body>
 </html>
