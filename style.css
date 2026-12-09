@@ -1250,47 +1250,38 @@ body.no-scroll { overflow: hidden; }
 }
 
 .mascot-figure {
-    width: 104px;
-    height: 143px;
+    width: 108px;
+    height: 108px;
     filter: drop-shadow(0 8px 12px rgba(28, 176, 246, 0.28));
 }
 
 .mascot-svg { display: block; width: 100%; height: 100%; overflow: visible; }
 
-/* Robot parts */
-.rb-glow { fill: #35D6FF; opacity: 0.18; }
-.rb-jet { fill: #7FE3FF; animation: rbPulse 1.6s ease-in-out infinite; }
-.rb-shell { fill: #DCEBFF; stroke: #A9CCF2; stroke-width: 4; }
-.rb-ear { fill: #B9D7F7; }
-.rb-neck { fill: #B9D7F7; }
-.rb-core { fill: #35D6FF; filter: drop-shadow(0 0 6px #35D6FF); }
-.rb-vent { fill: none; stroke: #B9D7F7; stroke-width: 4; stroke-linecap: round; }
-.rb-stem { stroke: #A9CCF2; stroke-width: 5; stroke-linecap: round; }
-.rb-bulb { fill: #FF9600; animation: rbPulse 1.4s ease-in-out infinite; }
-.rb-bolt { fill: #FF9600; }
-.rb-screen { fill: #0E1E33; }
-.rb-eye { fill: #35D6FF; filter: drop-shadow(0 0 6px #35D6FF); }
-.rb-mouth { fill: none; stroke: #2E8FD1; stroke-width: 5; stroke-linecap: round; }
-.rb-arm rect { fill: #B9D7F7; }
-.rb-arm circle { fill: #8FC0EC; }
+/* Robot parts. The state cycle only runs while the robot is on screen, so
+   every visit starts with the code face, then swaps to the tick. */
+.rb-check {
+    stroke-dasharray: 100;
+    stroke-dashoffset: 100;
+    opacity: 0;
+}
 
-/* Eyes blink and the jet pulses while the robot is on screen. */
-.rb-eye {
+.mascot-layer.show .rb-bulb { animation: rbBulb 4s infinite; }
+.mascot-layer.show .rb-frame { animation: rbFrame 4s infinite; }
+.mascot-layer.show .rb-code {
     transform-box: fill-box;
     transform-origin: center;
-    animation: rbBlink 5s infinite;
+    animation: rbCode 4s infinite;
+}
+.mascot-layer.show .rb-cursor { animation: rbCursor 0.6s step-end infinite; }
+.mascot-layer.show .rb-check {
+    filter: drop-shadow(0 0 8px #58CC02);
+    animation: rbCheck 4s cubic-bezier(0.65, 0, 0.45, 1) infinite;
 }
 
 .mascot-layer.show .mascot-figure { animation: rbHover 3.6s ease-in-out infinite; }
-.mascot-layer.show .rb-arm-l { animation: rbWave 2.2s ease-in-out infinite; }
 
-/* The "pose": a bigger lift with both arms raised, then held. */
+/* The "pose": a higher lift with a small spin, then held. */
 .mascot-layer.show.pose .mascot-figure { animation: rbPose 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
-.mascot-layer.show.pose .rb-arm-l,
-.mascot-layer.show.pose .rb-arm-r {
-    animation: none;
-    transform: translateY(-10px);
-}
 
 .mascot-bubble {
     position: relative;
@@ -1338,19 +1329,32 @@ body.no-scroll { overflow: hidden; }
     100% { transform: translateY(-6px) rotate(-2deg); }
 }
 
-@keyframes rbWave {
-    0%, 100% { transform: translateY(0) rotate(0deg); }
-    50% { transform: translateY(-4px) rotate(-14deg); }
+@keyframes rbBulb {
+    0%, 40% { fill: #35D6FF; filter: drop-shadow(0 0 6px #35D6FF); }
+    45%, 85% { fill: #58CC02; filter: drop-shadow(0 0 12px #58CC02); }
+    90%, 100% { fill: #35D6FF; filter: drop-shadow(0 0 6px #35D6FF); }
 }
 
-@keyframes rbBlink {
-    0%, 92%, 100% { transform: scaleY(1); }
-    95% { transform: scaleY(0.12); }
+@keyframes rbFrame {
+    0%, 40% { stroke: #35D6FF; }
+    45%, 85% { stroke: #58CC02; }
+    90%, 100% { stroke: #35D6FF; }
 }
 
-@keyframes rbPulse {
-    0%, 100% { opacity: 0.55; }
-    50% { opacity: 1; }
+/* Code first, then the finished tick. */
+@keyframes rbCode {
+    0%, 35% { opacity: 1; transform: scale(1); }
+    42%, 88% { opacity: 0; transform: scale(0.7); }
+    95%, 100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes rbCursor { 50% { opacity: 0; } }
+
+@keyframes rbCheck {
+    0%, 40% { stroke-dashoffset: 100; opacity: 0; }
+    42% { opacity: 1; }
+    55%, 82% { stroke-dashoffset: 0; opacity: 1; }
+    90%, 100% { stroke-dashoffset: 100; opacity: 0; }
 }
 
 @keyframes rbBubble {
@@ -1360,14 +1364,14 @@ body.no-scroll { overflow: hidden; }
 
 @media (max-width: 600px) {
     .mascot-layer { right: 10px; bottom: 168px; gap: 6px; }
-    .mascot-figure { width: 88px; height: 121px; }
+    .mascot-figure { width: 90px; height: 90px; }
     .mascot-bubble { font-size: 16px; padding: 8px 12px; border-width: 2px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
     .mascot-layer { transition: opacity 0.2s ease; transform: none; }
     .mascot-layer.show .mascot-figure,
-    .mascot-layer.show .rb-arm-l,
-    .rb-eye, .rb-jet, .rb-bulb { animation: none; }
+    .rb-bulb, .rb-frame, .rb-code, .rb-cursor, .rb-check { animation: none; }
+    .rb-check { opacity: 0; }
     .mascot-layer.show .mascot-bubble { animation: none; transform: scale(1); }
 }
