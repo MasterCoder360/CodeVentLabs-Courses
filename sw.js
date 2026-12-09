@@ -14,7 +14,7 @@
    on activate.
    ============================================================ */
 
-const VERSION = 'v18';
+const VERSION = 'v19';
 const CACHE = `cvl-${VERSION}`;
 
 /* The app shell. Each entry is optional on its own, so one missing
@@ -26,6 +26,8 @@ const PRECACHE = [
     'city.html',
     'style.css',
     'mascot.css',
+    'people.css?v=3',
+    'people.js?v=3',
     'city.css',
     'city.js',
     'paywall.css',
