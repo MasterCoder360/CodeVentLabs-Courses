@@ -1,39 +1,49 @@
 /* ============================================================
-   CodeVent Labs — the people beside the lesson
+   CodeVent Labs — the person beside the lesson
 
-   A Duolingo-style character stands beside the lesson player
-   while a question waits, then reacts: a thumbs-up when the
-   answer is right, a surprised gasp when it is not.
+   One slim character from the reference picture: brown swoop
+   hair, big eyes, pink cheeks, blue hoodie, green </> book,
+   teal trousers, black shoes. He waits while the learner
+   thinks, then reacts: thumbs-up when the answer is right,
+   a surprised gasp when it is not.
 
-   The same scene is authored as a state machine in the Rive
-   project (rive-mascot/scene.rml). A .riv file needs a signed-in
-   Rive account to export, so the site ships this SVG + CSS
-   version, which needs no runtime download.
+   The SVG groups are the bones. Each one turns on a joint
+   pivot, the way a Rive bone tree works:
+
+     cv-person      root, at the feet
+       cv-torso     spine, at the hips
+         cv-head    neck
+         cv-arm-l   left shoulder
+         cv-arm-r   right shoulder
+         cv-book    held in both hands
+         cv-legs    hips
 
    Motion rules, the Duolingo way:
    - one clear reaction per answer, then it settles and holds;
    - squash, stretch and overshoot, never a plain fade;
    - slow idle life while the learner thinks (breath, blink,
-     a look at the answers);
+     a look down at the book);
    - nothing loops hard enough to pull the eye off the question.
    ============================================================ */
 
 /* The old robot floated. A person stands. */
 .mascot-layer.show .mascot-figure { animation: none; }
-.mascot-figure { width: 144px; height: 144px; }
+.mascot-figure { width: 148px; height: 148px; }
 
-/* Standing parts hinge at the right place. */
-.cv-person { transform-box: view-box; transform-origin: 150px 292px; }
-.cv-head { transform-box: view-box; transform-origin: 150px 170px; }
+/* ---------- joints ---------- */
+.cv-person { transform-box: view-box; transform-origin: 150px 290px; }
+.cv-torso { transform-box: view-box; transform-origin: 150px 226px; }
+.cv-head { transform-box: view-box; transform-origin: 150px 140px; }
+.cv-legs { transform-box: view-box; transform-origin: 150px 228px; }
 .cv-arm { transform-box: view-box; }
-.cv-arm-l { transform-origin: 87px 182px; }
-.cv-arm-r { transform-origin: 213px 182px; }
+.cv-arm-l { transform-origin: 120px 160px; }
+.cv-arm-r { transform-origin: 180px 160px; }
+
+.cv-book { transform-box: fill-box; transform-origin: center; }
 
 .cv-eye, .cv-pupil, .cv-brow, .cv-smile, .cv-smile-big,
-.cv-mouth-o, .cv-eyes-happy, .cv-thumbs, .cv-spark, .cv-surprise {
-    transform-box: fill-box;
-    transform-origin: center;
-}
+.cv-mouth-o, .cv-eyes-happy, .cv-thumbs, .cv-spark,
+.cv-surprise, .cv-hand { transform-box: fill-box; transform-origin: center; }
 
 /* Marks that belong to one state only. */
 .cv-thumbs,
@@ -53,14 +63,17 @@
 
 /* ---------- waiting: patient, alive, not distracting ---------- */
 .mascot-layer.show.waiting .cv-person { animation: cvBreath 3.8s ease-in-out infinite; }
-.mascot-layer.show.waiting .cv-head { animation: cvHeadIdle 4.6s ease-in-out infinite; }
-.mascot-layer.show.waiting .cv-eye { animation: cvBlink 5.4s ease-in-out infinite; }
-.mascot-layer.show.waiting .cv-pupil { animation: cvLook 8s ease-in-out infinite; }
-.mascot-layer.show.waiting .cv-arm-l { animation: cvArmSwayL 4.6s ease-in-out infinite; }
-.mascot-layer.show.waiting .cv-arm-r { animation: cvArmSwayR 4.6s ease-in-out infinite; }
+.mascot-layer.show.waiting .cv-torso  { animation: cvSpine 4.6s ease-in-out infinite; }
+.mascot-layer.show.waiting .cv-head   { animation: cvHeadIdle 4.6s ease-in-out infinite; }
+.mascot-layer.show.waiting .cv-eye    { animation: cvBlink 5.4s ease-in-out infinite; }
+.mascot-layer.show.waiting .cv-book   { animation: cvBookHold 4.6s ease-in-out infinite; }
+.mascot-layer.show.waiting .cv-arm-l  { animation: cvArmSwayL 4.6s ease-in-out infinite; }
+.mascot-layer.show.waiting .cv-arm-r  { animation: cvArmSwayR 4.6s ease-in-out infinite; }
 
 /* ---------- right answer: the thumbs-up ---------- */
+.mascot-layer.show.right .cv-torso { animation: cvSpineCheer 1.1s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 .mascot-layer.show.right .cv-head { animation: cvHeadHappy 1.1s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.mascot-layer.show.right .cv-book { animation: cvBookLift 1s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 .mascot-layer.show.right .cv-thumbs { animation: cvThumbUp 0.95s cubic-bezier(0.22, 1, 0.36, 1) 0.05s forwards; }
 .mascot-layer.show.right .cv-arm-r { animation: cvFade 0.18s ease forwards; }
 .mascot-layer.show.right .cv-eyes-normal { animation: cvFade 0.16s ease forwards; }
@@ -72,12 +85,14 @@
 .mascot-layer.show.right .cv-spark-c { animation: cvSpark 0.9s ease 0.32s forwards; }
 
 /* ---------- wrong answer: the surprised gasp ---------- */
+.mascot-layer.show.oops .cv-person { animation: cvLeanBack 0.95s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
 .mascot-layer.show.oops .cv-head { animation: cvHeadGasp 0.95s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
 .mascot-layer.show.oops .cv-eye { animation: cvWide 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
 .mascot-layer.show.oops .cv-pupil { animation: cvPupilShrink 0.6s ease forwards; }
 .mascot-layer.show.oops .cv-brow { animation: cvBrowUp 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
 .mascot-layer.show.oops .cv-smile { animation: cvFade 0.12s ease forwards; }
 .mascot-layer.show.oops .cv-mouth-o { animation: cvPopIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+.mascot-layer.show.oops .cv-book { animation: cvBookSlip 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
 .mascot-layer.show.oops .cv-arm-l { animation: cvFlingL 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) 0.04s forwards; }
 .mascot-layer.show.oops .cv-arm-r { animation: cvFlingR 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) 0.04s forwards; }
 .mascot-layer.show.oops .cv-surprise-a { animation: cvSurprise 0.75s cubic-bezier(0.34, 1.56, 0.64, 1) 0.1s forwards; }
@@ -86,7 +101,12 @@
 /* ---------- keyframes ---------- */
 @keyframes cvBreath {
     0%, 100% { transform: scale(1, 1); }
-    50% { transform: scale(1.01, 1.014); }
+    50% { transform: scale(1.008, 1.012); }
+}
+
+@keyframes cvSpine {
+    0%, 100% { transform: rotate(0.8deg); }
+    50% { transform: rotate(-0.9deg); }
 }
 
 @keyframes cvHeadIdle {
@@ -99,22 +119,26 @@
     93% { transform: scaleY(0.08); }
 }
 
-/* Eyes drift over the answers, then back to the learner. */
-@keyframes cvLook {
-    0%, 100% { transform: translate(0, 0); }
-    18%, 30% { transform: translate(-4px, 1px); }
-    44%, 56% { transform: translate(3px, 2px); }
-    70%, 82% { transform: translate(-1px, -1px); }
+/* He looks down at the book now and then. */
+@keyframes cvBookHold {
+    0%, 100% { transform: translateY(0) rotate(0); }
+    50% { transform: translateY(-1.5px) rotate(0.8deg); }
 }
 
 @keyframes cvArmSwayL {
-    0%, 100% { transform: rotate(1.5deg); }
-    50% { transform: rotate(-2.5deg); }
+    0%, 100% { transform: rotate(1.2deg); }
+    50% { transform: rotate(-2deg); }
 }
 
 @keyframes cvArmSwayR {
-    0%, 100% { transform: rotate(-1.5deg); }
-    50% { transform: rotate(2.5deg); }
+    0%, 100% { transform: rotate(-1.2deg); }
+    50% { transform: rotate(2deg); }
+}
+
+@keyframes cvSpineCheer {
+    0% { transform: rotate(0) translateY(0); }
+    35% { transform: rotate(-2deg) translateY(-2px); }
+    70%, 100% { transform: rotate(-1deg) translateY(0); }
 }
 
 @keyframes cvHeadHappy {
@@ -122,6 +146,14 @@
     30% { transform: rotate(6deg) translateY(-4px); }
     60% { transform: rotate(-3deg) translateY(0); }
     100% { transform: rotate(4deg) translateY(-1px); }
+}
+
+/* The book comes up a little, like a small "yes!". */
+@keyframes cvBookLift {
+    0% { transform: translateY(0) rotate(0); }
+    45% { transform: translateY(-9px) rotate(-6deg); }
+    70% { transform: translateY(-6px) rotate(-3.5deg); }
+    100% { transform: translateY(-5px) rotate(-4deg); }
 }
 
 @keyframes cvThumbUp {
@@ -150,6 +182,13 @@
     100% { opacity: 0.9; transform: scale(1) rotate(0); }
 }
 
+@keyframes cvLeanBack {
+    0% { transform: rotate(0) translateY(0); }
+    25% { transform: rotate(1.6deg) translateY(1px); }
+    60% { transform: rotate(0.8deg) translateY(0.5px); }
+    100% { transform: rotate(1deg) translateY(0); }
+}
+
 @keyframes cvHeadGasp {
     0% { transform: rotate(0) translateY(0); }
     22% { transform: rotate(-7deg) translateY(-6px) scale(1.02); }
@@ -174,19 +213,28 @@
     55%, 100% { transform: translateY(-7px); }
 }
 
-/* Both hands fly up and hold, like a small gasp. */
-@keyframes cvFlingL {
-    0% { transform: rotate(0); }
-    45% { transform: rotate(-118deg); }
-    70% { transform: rotate(-102deg); }
-    100% { transform: rotate(-108deg); }
+/* The book slips down as the hands let go. */
+@keyframes cvBookSlip {
+    0% { transform: translateY(0) rotate(0); }
+    40% { transform: translateY(10px) rotate(-9deg); }
+    70% { transform: translateY(8px) rotate(-6deg); }
+    100% { transform: translateY(9px) rotate(-7deg); }
 }
 
-@keyframes cvFlingR {
+/* Both hands fly out and up, like a small gasp. Positive turns
+   the left arm outward, negative the right arm. */
+@keyframes cvFlingL {
     0% { transform: rotate(0); }
     45% { transform: rotate(118deg); }
     70% { transform: rotate(102deg); }
     100% { transform: rotate(108deg); }
+}
+
+@keyframes cvFlingR {
+    0% { transform: rotate(0); }
+    45% { transform: rotate(-118deg); }
+    70% { transform: rotate(-102deg); }
+    100% { transform: rotate(-108deg); }
 }
 
 @keyframes cvSurprise {
@@ -196,33 +244,38 @@
 }
 
 @media (max-width: 600px) {
-    .mascot-figure { width: 112px; height: 112px; }
+    .mascot-figure { width: 116px; height: 116px; }
     .mascot-layer.waiting .mascot-bubble { font-size: 15px; padding: 7px 11px; }
 }
 
 /* ---------- still motion, same marks ---------- */
 @media (prefers-reduced-motion: reduce) {
     .mascot-layer.show.right .cv-head,
+    .mascot-layer.show.right .cv-torso,
+    .mascot-layer.show.right .cv-book,
     .mascot-layer.show.right .cv-thumbs,
     .mascot-layer.show.right .cv-eyes-happy,
     .mascot-layer.show.right .cv-smile-big,
     .mascot-layer.show.right .cv-spark-a,
     .mascot-layer.show.right .cv-spark-b,
     .mascot-layer.show.right .cv-spark-c,
+    .mascot-layer.show.oops .cv-person,
     .mascot-layer.show.oops .cv-head,
     .mascot-layer.show.oops .cv-eye,
     .mascot-layer.show.oops .cv-pupil,
     .mascot-layer.show.oops .cv-brow,
     .mascot-layer.show.oops .cv-mouth-o,
+    .mascot-layer.show.oops .cv-book,
     .mascot-layer.show.oops .cv-arm-l,
     .mascot-layer.show.oops .cv-arm-r,
     .mascot-layer.show.oops .cv-surprise-a,
     .mascot-layer.show.oops .cv-surprise-b { animation: none; }
 
     .mascot-layer.show.waiting .cv-person,
+    .mascot-layer.show.waiting .cv-torso,
     .mascot-layer.show.waiting .cv-head,
     .mascot-layer.show.waiting .cv-eye,
-    .mascot-layer.show.waiting .cv-pupil,
+    .mascot-layer.show.waiting .cv-book,
     .mascot-layer.show.waiting .cv-arm-l,
     .mascot-layer.show.waiting .cv-arm-r { animation: none; }
 
@@ -232,9 +285,13 @@
     .mascot-layer.show.right .cv-eyes-normal,
     .mascot-layer.show.right .cv-smile,
     .mascot-layer.show.right .cv-arm-r { opacity: 0; }
+    .mascot-layer.show.right .cv-book { transform: translateY(-5px) rotate(-4deg); }
 
     .mascot-layer.show.oops .cv-mouth-o,
     .mascot-layer.show.oops .cv-surprise-a,
     .mascot-layer.show.oops .cv-surprise-b { opacity: 1; }
     .mascot-layer.show.oops .cv-smile { opacity: 0; }
+    .mascot-layer.show.oops .cv-book { transform: translateY(9px) rotate(-7deg); }
+    .mascot-layer.show.oops .cv-arm-l { transform: rotate(108deg); }
+    .mascot-layer.show.oops .cv-arm-r { transform: rotate(-108deg); }
 }
