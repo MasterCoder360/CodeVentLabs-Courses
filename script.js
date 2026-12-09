@@ -521,6 +521,31 @@ function renderHearts() {
     playerHearts.appendChild(document.createTextNode(String(state.hearts)));
 }
 
+/* ---------- Mascot ----------
+   The hovering robot floats in beside the player when an answer is right
+   and holds an arms-up pose at the end of a lesson. Purely decorative:
+   the layer is aria-hidden and pointer-events none, so it never blocks a
+   button or interrupts a screen reader. */
+const MASCOT_PHRASES = ['Bravo!', 'Good!', 'Nice!', 'Perfect!', 'Yes!', 'You got it!'];
+const mascotLayer = document.getElementById('mascotLayer');
+const mascotBubble = document.getElementById('mascotBubble');
+let mascotTimer = null;
+
+function hideMascot() {
+    clearTimeout(mascotTimer);
+    mascotLayer.classList.remove('show', 'pose');
+}
+
+function mascotCheer(phrase, pose) {
+    mascotBubble.textContent = phrase
+        || MASCOT_PHRASES[Math.floor(Math.random() * MASCOT_PHRASES.length)];
+    hideMascot();
+    void mascotLayer.offsetWidth;   // restart the entrance animation
+    mascotLayer.classList.add('show');
+    if (pose) mascotLayer.classList.add('pose');
+    mascotTimer = setTimeout(hideMascot, pose ? 5200 : 2400);
+}
+
 function startLesson(id) {
     const lesson = LESSONS[id];
     run = {
@@ -545,6 +570,7 @@ function startLesson(id) {
 function closePlayer() {
     player.classList.add('hidden');
     document.body.classList.remove('no-scroll');
+    hideMascot();
     run = null;
     renderStats();
     renderPath();
@@ -731,6 +757,7 @@ function checkAnswer() {
     if (ok) {
         run.correct++;
         setFooter('correct', 'Nice!', q.explain);
+        mascotCheer();
     } else {
         run.mistakes++;
         spendHeart();
@@ -768,6 +795,7 @@ function finishLesson() {
     renderStats();
     run.phase = 'done';
     renderPlayer();
+    mascotCheer(run.mistakes === 0 ? 'Bravo! Perfect run!' : 'Bravo!', 'pose');
 
     // Guests are invited to save this progress to an account.
     if (!state.user) openModal(authModal);
