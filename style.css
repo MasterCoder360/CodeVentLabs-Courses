@@ -1257,26 +1257,42 @@ body.no-scroll { overflow: hidden; }
 
 .mascot-svg { display: block; width: 100%; height: 100%; overflow: visible; }
 
-/* Robot parts. The state cycle only runs while the robot is on screen, so
-   every visit starts with the code face, then swaps to the tick. */
+/* Robot parts. The state cycle runs once and then holds, so a finished
+   answer keeps its mark on screen: a green tick for a right answer, an
+   encouraging face for a wrong one. */
 .rb-check {
     stroke-dasharray: 100;
     stroke-dashoffset: 100;
     opacity: 0;
 }
 
-.mascot-layer.show .rb-bulb { animation: rbBulb 4s infinite; }
-.mascot-layer.show .rb-frame { animation: rbFrame 4s infinite; }
-.mascot-layer.show .rb-code {
+.rb-oops {
+    opacity: 0;
     transform-box: fill-box;
     transform-origin: center;
-    animation: rbCode 4s infinite;
 }
-.mascot-layer.show .rb-cursor { animation: rbCursor 0.6s step-end infinite; }
-.mascot-layer.show .rb-check {
+
+.mascot-layer.show.right .rb-code {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: rbCode 2.6s ease forwards;
+}
+.mascot-layer.show.right .rb-check {
     filter: drop-shadow(0 0 8px #58CC02);
-    animation: rbCheck 4s cubic-bezier(0.65, 0, 0.45, 1) infinite;
+    animation: rbCheck 2.6s cubic-bezier(0.65, 0, 0.45, 1) forwards;
 }
+.mascot-layer.show.right .rb-frame { animation: rbFrameRight 2.6s ease forwards; }
+.mascot-layer.show.right .rb-bulb { animation: rbBulbRight 2.6s ease forwards; }
+
+.mascot-layer.show.oops .rb-code {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: rbCodeHide 0.5s ease forwards;
+}
+.mascot-layer.show.oops .rb-oops { animation: rbOops 1.6s ease forwards; }
+.mascot-layer.show.oops .rb-frame { animation: rbFrameOops 1.6s ease forwards; }
+.mascot-layer.show.oops .rb-bulb { animation: rbBulbOops 1.6s ease forwards; }
+.mascot-layer.show.oops .rb-body { animation: rbShake 0.9s ease; }
 
 .mascot-layer.show .mascot-figure { animation: rbHover 3.6s ease-in-out infinite; }
 
@@ -1329,32 +1345,53 @@ body.no-scroll { overflow: hidden; }
     100% { transform: translateY(-6px) rotate(-2deg); }
 }
 
-@keyframes rbBulb {
-    0%, 40% { fill: #35D6FF; filter: drop-shadow(0 0 6px #35D6FF); }
-    45%, 85% { fill: #58CC02; filter: drop-shadow(0 0 12px #58CC02); }
-    90%, 100% { fill: #35D6FF; filter: drop-shadow(0 0 6px #35D6FF); }
+@keyframes rbBulbRight {
+    0%, 35% { fill: #35D6FF; filter: drop-shadow(0 0 6px #35D6FF); }
+    45%, 100% { fill: #58CC02; filter: drop-shadow(0 0 12px #58CC02); }
 }
 
-@keyframes rbFrame {
-    0%, 40% { stroke: #35D6FF; }
-    45%, 85% { stroke: #58CC02; }
-    90%, 100% { stroke: #35D6FF; }
+@keyframes rbFrameRight {
+    0%, 35% { stroke: #35D6FF; }
+    45%, 100% { stroke: #58CC02; }
 }
 
-/* Code first, then the finished tick. */
+@keyframes rbBulbOops {
+    0%, 30% { fill: #35D6FF; filter: drop-shadow(0 0 6px #35D6FF); }
+    40%, 100% { fill: #FF9600; filter: drop-shadow(0 0 12px #FF9600); }
+}
+
+@keyframes rbFrameOops {
+    0%, 30% { stroke: #35D6FF; }
+    40%, 100% { stroke: #FF9600; }
+}
+
+/* Code first, then the finished mark, and it stays there. */
 @keyframes rbCode {
-    0%, 35% { opacity: 1; transform: scale(1); }
-    42%, 88% { opacity: 0; transform: scale(0.7); }
-    95%, 100% { opacity: 1; transform: scale(1); }
+    0%, 30% { opacity: 1; transform: scale(1); }
+    55%, 100% { opacity: 0; transform: scale(0.7); }
 }
 
-@keyframes rbCursor { 50% { opacity: 0; } }
+@keyframes rbCodeHide {
+    0% { opacity: 1; transform: scale(1); }
+    100% { opacity: 0; transform: scale(0.7); }
+}
 
 @keyframes rbCheck {
-    0%, 40% { stroke-dashoffset: 100; opacity: 0; }
-    42% { opacity: 1; }
-    55%, 82% { stroke-dashoffset: 0; opacity: 1; }
-    90%, 100% { stroke-dashoffset: 100; opacity: 0; }
+    0%, 30% { stroke-dashoffset: 100; opacity: 0; }
+    40% { opacity: 1; }
+    70%, 100% { stroke-dashoffset: 0; opacity: 1; }
+}
+
+@keyframes rbOops {
+    0% { opacity: 0; transform: translateY(5px) scale(0.8); }
+    60%, 100% { opacity: 1; transform: none; }
+}
+
+@keyframes rbShake {
+    0%, 100% { transform: translateX(0) rotate(0deg); }
+    25% { transform: translateX(-5px) rotate(-3deg); }
+    55% { transform: translateX(5px) rotate(3deg); }
+    80% { transform: translateX(-2px) rotate(-1deg); }
 }
 
 @keyframes rbBubble {
@@ -1371,7 +1408,8 @@ body.no-scroll { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
     .mascot-layer { transition: opacity 0.2s ease; transform: none; }
     .mascot-layer.show .mascot-figure,
-    .rb-bulb, .rb-frame, .rb-code, .rb-cursor, .rb-check { animation: none; }
-    .rb-check { opacity: 0; }
+    .rb-body, .rb-bulb, .rb-frame, .rb-code, .rb-cursor, .rb-check, .rb-oops { animation: none; }
     .mascot-layer.show .mascot-bubble { animation: none; transform: scale(1); }
+    .mascot-layer.show.right .rb-check { opacity: 1; stroke-dashoffset: 0; }
+    .mascot-layer.show.oops .rb-oops { opacity: 1; }
 }
