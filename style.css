@@ -1218,3 +1218,156 @@ body.no-scroll { overflow: hidden; }
         padding-top: 100px;
     }
 }
+
+/* ---------- Unit banners 4-6 ---------- */
+.unit-banner.banner-4 { background: #00B8A9; border-bottom-color: #00958A; }
+.unit-banner.banner-5 { background: #FF9600; border-bottom-color: #E08600; }
+.unit-banner.banner-6 { background: #FF4B4B; border-bottom-color: #EA2B2B; }
+
+/* ============================================================
+   MASCOT
+   A hovering robot that floats in beside the lesson player to
+   celebrate a correct answer. Inline SVG plus CSS animation only;
+   it sits above the player and never takes a click.
+   ============================================================ */
+.mascot-layer {
+    position: fixed;
+    right: 18px;
+    bottom: 108px;
+    z-index: 3400;
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateX(160%) rotate(6deg);
+    transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.25s ease;
+}
+
+.mascot-layer.show {
+    opacity: 1;
+    transform: translateX(0) rotate(0deg);
+}
+
+.mascot-figure {
+    width: 104px;
+    height: 143px;
+    filter: drop-shadow(0 8px 12px rgba(28, 176, 246, 0.28));
+}
+
+.mascot-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+
+/* Robot parts */
+.rb-glow { fill: #35D6FF; opacity: 0.18; }
+.rb-jet { fill: #7FE3FF; animation: rbPulse 1.6s ease-in-out infinite; }
+.rb-shell { fill: #DCEBFF; stroke: #A9CCF2; stroke-width: 4; }
+.rb-ear { fill: #B9D7F7; }
+.rb-neck { fill: #B9D7F7; }
+.rb-core { fill: #35D6FF; filter: drop-shadow(0 0 6px #35D6FF); }
+.rb-vent { fill: none; stroke: #B9D7F7; stroke-width: 4; stroke-linecap: round; }
+.rb-stem { stroke: #A9CCF2; stroke-width: 5; stroke-linecap: round; }
+.rb-bulb { fill: #FF9600; animation: rbPulse 1.4s ease-in-out infinite; }
+.rb-bolt { fill: #FF9600; }
+.rb-screen { fill: #0E1E33; }
+.rb-eye { fill: #35D6FF; filter: drop-shadow(0 0 6px #35D6FF); }
+.rb-mouth { fill: none; stroke: #2E8FD1; stroke-width: 5; stroke-linecap: round; }
+.rb-arm rect { fill: #B9D7F7; }
+.rb-arm circle { fill: #8FC0EC; }
+
+/* Eyes blink and the jet pulses while the robot is on screen. */
+.rb-eye {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: rbBlink 5s infinite;
+}
+
+.mascot-layer.show .mascot-figure { animation: rbHover 3.6s ease-in-out infinite; }
+.mascot-layer.show .rb-arm-l { animation: rbWave 2.2s ease-in-out infinite; }
+
+/* The "pose": a bigger lift with both arms raised, then held. */
+.mascot-layer.show.pose .mascot-figure { animation: rbPose 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.mascot-layer.show.pose .rb-arm-l,
+.mascot-layer.show.pose .rb-arm-r {
+    animation: none;
+    transform: translateY(-10px);
+}
+
+.mascot-bubble {
+    position: relative;
+    align-self: flex-start;
+    margin-top: 6px;
+    background: #FFFFFF;
+    border: 3px solid #E5E5E5;
+    border-radius: 16px;
+    padding: 10px 16px;
+    font-size: 20px;
+    font-weight: 800;
+    color: #1CB0F6;
+    white-space: nowrap;
+    box-shadow: 0 4px 0 rgba(0, 0, 0, 0.08);
+    transform: scale(0);
+    transform-origin: 100% 100%;
+}
+
+.mascot-layer.show .mascot-bubble { animation: rbBubble 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) 0.12s forwards; }
+
+.mascot-bubble::after {
+    content: '';
+    position: absolute;
+    right: 26px;
+    bottom: -12px;
+    width: 18px;
+    height: 18px;
+    background: #FFFFFF;
+    border-right: 3px solid #E5E5E5;
+    border-bottom: 3px solid #E5E5E5;
+    transform: rotate(45deg);
+    border-bottom-right-radius: 4px;
+}
+
+@keyframes rbHover {
+    0%, 100% { transform: translateY(2px); }
+    50% { transform: translateY(-13px); }
+}
+
+@keyframes rbPose {
+    0% { transform: translateY(0) rotate(0deg); }
+    30% { transform: translateY(-38px) rotate(-7deg); }
+    55% { transform: translateY(0) rotate(4deg); }
+    75% { transform: translateY(-10px) rotate(-3deg); }
+    100% { transform: translateY(-6px) rotate(-2deg); }
+}
+
+@keyframes rbWave {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    50% { transform: translateY(-4px) rotate(-14deg); }
+}
+
+@keyframes rbBlink {
+    0%, 92%, 100% { transform: scaleY(1); }
+    95% { transform: scaleY(0.12); }
+}
+
+@keyframes rbPulse {
+    0%, 100% { opacity: 0.55; }
+    50% { opacity: 1; }
+}
+
+@keyframes rbBubble {
+    from { transform: scale(0); }
+    to { transform: scale(1); }
+}
+
+@media (max-width: 600px) {
+    .mascot-layer { right: 10px; bottom: 168px; gap: 6px; }
+    .mascot-figure { width: 88px; height: 121px; }
+    .mascot-bubble { font-size: 16px; padding: 8px 12px; border-width: 2px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mascot-layer { transition: opacity 0.2s ease; transform: none; }
+    .mascot-layer.show .mascot-figure,
+    .mascot-layer.show .rb-arm-l,
+    .rb-eye, .rb-jet, .rb-bulb { animation: none; }
+    .mascot-layer.show .mascot-bubble { animation: none; transform: scale(1); }
+}
