@@ -522,28 +522,37 @@ function renderHearts() {
 }
 
 /* ---------- Mascot ----------
-   The hovering robot floats in beside the player when an answer is right
-   and holds an arms-up pose at the end of a lesson. Purely decorative:
-   the layer is aria-hidden and pointer-events none, so it never blocks a
-   button or interrupts a screen reader. */
+   The coding robot floats in beside the player when an answer is checked
+   and holds its mark: a green tick for a right answer, a friendly face
+   for a wrong one with a short encouraging line. It stays on screen
+   until the lesson closes, so the mark is never taken away. Purely
+   decorative: the layer is aria-hidden and pointer-events none, so it
+   never blocks a button or interrupts a screen reader. */
 const MASCOT_PHRASES = ['Bravo!', 'Good!', 'Nice!', 'Perfect!', 'Yes!', 'You got it!'];
+const MASCOT_ENCOURAGE = ['Almost!', 'Try again!', 'Keep going!', 'Not yet!', 'You can do it!'];
 const mascotLayer = document.getElementById('mascotLayer');
 const mascotBubble = document.getElementById('mascotBubble');
-let mascotTimer = null;
 
 function hideMascot() {
-    clearTimeout(mascotTimer);
-    mascotLayer.classList.remove('show', 'pose');
+    mascotLayer.classList.remove('show', 'pose', 'right', 'oops');
+}
+
+/* state is 'right' (green tick) or 'oops' (encouraging face). */
+function showMascot(state, phrase, pose) {
+    const list = state === 'oops' ? MASCOT_ENCOURAGE : MASCOT_PHRASES;
+    mascotBubble.textContent = phrase || list[Math.floor(Math.random() * list.length)];
+    hideMascot();
+    void mascotLayer.offsetWidth;   // restart the entrance and state animations
+    mascotLayer.classList.add('show', state);
+    if (pose) mascotLayer.classList.add('pose');
 }
 
 function mascotCheer(phrase, pose) {
-    mascotBubble.textContent = phrase
-        || MASCOT_PHRASES[Math.floor(Math.random() * MASCOT_PHRASES.length)];
-    hideMascot();
-    void mascotLayer.offsetWidth;   // restart the entrance animation
-    mascotLayer.classList.add('show');
-    if (pose) mascotLayer.classList.add('pose');
-    mascotTimer = setTimeout(hideMascot, pose ? 5200 : 2400);
+    showMascot('right', phrase, pose);
+}
+
+function mascotEncourage(phrase) {
+    showMascot('oops', phrase);
 }
 
 function startLesson(id) {
@@ -766,6 +775,7 @@ function checkAnswer() {
         renderHearts();
         run.queue.push(q);   // asked again at the end
         setFooter('incorrect', 'Not quite. Answer: ' + shown, q.explain);
+        mascotEncourage();
     }
     playerFill.style.width = Math.round((run.correct / run.total) * 100) + '%';
     playerAction.textContent = 'CONTINUE';
