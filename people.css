@@ -1,0 +1,240 @@
+/* ============================================================
+   CodeVent Labs — the people beside the lesson
+
+   A Duolingo-style character stands beside the lesson player
+   while a question waits, then reacts: a thumbs-up when the
+   answer is right, a surprised gasp when it is not.
+
+   The same scene is authored as a state machine in the Rive
+   project (rive-mascot/scene.rml). A .riv file needs a signed-in
+   Rive account to export, so the site ships this SVG + CSS
+   version, which needs no runtime download.
+
+   Motion rules, the Duolingo way:
+   - one clear reaction per answer, then it settles and holds;
+   - squash, stretch and overshoot, never a plain fade;
+   - slow idle life while the learner thinks (breath, blink,
+     a look at the answers);
+   - nothing loops hard enough to pull the eye off the question.
+   ============================================================ */
+
+/* The old robot floated. A person stands. */
+.mascot-layer.show .mascot-figure { animation: none; }
+.mascot-figure { width: 144px; height: 144px; }
+
+/* Standing parts hinge at the right place. */
+.cv-person { transform-box: view-box; transform-origin: 150px 292px; }
+.cv-head { transform-box: view-box; transform-origin: 150px 170px; }
+.cv-arm { transform-box: view-box; }
+.cv-arm-l { transform-origin: 87px 182px; }
+.cv-arm-r { transform-origin: 213px 182px; }
+
+.cv-eye, .cv-pupil, .cv-brow, .cv-smile, .cv-smile-big,
+.cv-mouth-o, .cv-eyes-happy, .cv-thumbs, .cv-spark, .cv-surprise {
+    transform-box: fill-box;
+    transform-origin: center;
+}
+
+/* Marks that belong to one state only. */
+.cv-thumbs,
+.cv-eyes-happy,
+.cv-smile-big,
+.cv-mouth-o,
+.cv-spark,
+.cv-surprise { opacity: 0; }
+
+/* Waiting bubble is softer than the cheer bubble. */
+.mascot-layer.waiting .mascot-bubble {
+    font-size: 17px;
+    font-weight: 700;
+    color: #5B6478;
+    padding: 9px 14px;
+}
+
+/* ---------- waiting: patient, alive, not distracting ---------- */
+.mascot-layer.show.waiting .cv-person { animation: cvBreath 3.8s ease-in-out infinite; }
+.mascot-layer.show.waiting .cv-head { animation: cvHeadIdle 4.6s ease-in-out infinite; }
+.mascot-layer.show.waiting .cv-eye { animation: cvBlink 5.4s ease-in-out infinite; }
+.mascot-layer.show.waiting .cv-pupil { animation: cvLook 8s ease-in-out infinite; }
+.mascot-layer.show.waiting .cv-arm-l { animation: cvArmSwayL 4.6s ease-in-out infinite; }
+.mascot-layer.show.waiting .cv-arm-r { animation: cvArmSwayR 4.6s ease-in-out infinite; }
+
+/* ---------- right answer: the thumbs-up ---------- */
+.mascot-layer.show.right .cv-head { animation: cvHeadHappy 1.1s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.mascot-layer.show.right .cv-thumbs { animation: cvThumbUp 0.95s cubic-bezier(0.22, 1, 0.36, 1) 0.05s forwards; }
+.mascot-layer.show.right .cv-arm-r { animation: cvFade 0.18s ease forwards; }
+.mascot-layer.show.right .cv-eyes-normal { animation: cvFade 0.16s ease forwards; }
+.mascot-layer.show.right .cv-eyes-happy { animation: cvPopIn 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) 0.05s forwards; }
+.mascot-layer.show.right .cv-smile { animation: cvFade 0.16s ease forwards; }
+.mascot-layer.show.right .cv-smile-big { animation: cvPopIn 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) 0.05s forwards; }
+.mascot-layer.show.right .cv-spark-a { animation: cvSpark 0.9s ease 0.12s forwards; }
+.mascot-layer.show.right .cv-spark-b { animation: cvSpark 0.9s ease 0.22s forwards; }
+.mascot-layer.show.right .cv-spark-c { animation: cvSpark 0.9s ease 0.32s forwards; }
+
+/* ---------- wrong answer: the surprised gasp ---------- */
+.mascot-layer.show.oops .cv-head { animation: cvHeadGasp 0.95s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+.mascot-layer.show.oops .cv-eye { animation: cvWide 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+.mascot-layer.show.oops .cv-pupil { animation: cvPupilShrink 0.6s ease forwards; }
+.mascot-layer.show.oops .cv-brow { animation: cvBrowUp 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+.mascot-layer.show.oops .cv-smile { animation: cvFade 0.12s ease forwards; }
+.mascot-layer.show.oops .cv-mouth-o { animation: cvPopIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+.mascot-layer.show.oops .cv-arm-l { animation: cvFlingL 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) 0.04s forwards; }
+.mascot-layer.show.oops .cv-arm-r { animation: cvFlingR 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) 0.04s forwards; }
+.mascot-layer.show.oops .cv-surprise-a { animation: cvSurprise 0.75s cubic-bezier(0.34, 1.56, 0.64, 1) 0.1s forwards; }
+.mascot-layer.show.oops .cv-surprise-b { animation: cvSurprise 0.75s cubic-bezier(0.34, 1.56, 0.64, 1) 0.2s forwards; }
+
+/* ---------- keyframes ---------- */
+@keyframes cvBreath {
+    0%, 100% { transform: scale(1, 1); }
+    50% { transform: scale(1.01, 1.014); }
+}
+
+@keyframes cvHeadIdle {
+    0%, 100% { transform: rotate(-1.2deg) translateY(0.5px); }
+    50% { transform: rotate(1.8deg) translateY(-1.5px); }
+}
+
+@keyframes cvBlink {
+    0%, 90%, 97%, 100% { transform: scaleY(1); }
+    93% { transform: scaleY(0.08); }
+}
+
+/* Eyes drift over the answers, then back to the learner. */
+@keyframes cvLook {
+    0%, 100% { transform: translate(0, 0); }
+    18%, 30% { transform: translate(-4px, 1px); }
+    44%, 56% { transform: translate(3px, 2px); }
+    70%, 82% { transform: translate(-1px, -1px); }
+}
+
+@keyframes cvArmSwayL {
+    0%, 100% { transform: rotate(1.5deg); }
+    50% { transform: rotate(-2.5deg); }
+}
+
+@keyframes cvArmSwayR {
+    0%, 100% { transform: rotate(-1.5deg); }
+    50% { transform: rotate(2.5deg); }
+}
+
+@keyframes cvHeadHappy {
+    0% { transform: rotate(0) translateY(0); }
+    30% { transform: rotate(6deg) translateY(-4px); }
+    60% { transform: rotate(-3deg) translateY(0); }
+    100% { transform: rotate(4deg) translateY(-1px); }
+}
+
+@keyframes cvThumbUp {
+    0% { opacity: 0; transform: scale(0.35) rotate(-30deg); }
+    55% { opacity: 1; transform: scale(1.14) rotate(6deg); }
+    78% { transform: scale(0.97) rotate(-2deg); }
+    100% { opacity: 1; transform: scale(1) rotate(0); }
+}
+
+@keyframes cvPopIn {
+    0% { opacity: 0; transform: scale(0.3); }
+    55% { opacity: 1; transform: scale(1.16); }
+    78% { transform: scale(0.96); }
+    100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes cvFade {
+    from { opacity: 1; }
+    to { opacity: 0; }
+}
+
+@keyframes cvSpark {
+    0% { opacity: 0; transform: scale(0) rotate(-40deg); }
+    45% { opacity: 1; transform: scale(1.15) rotate(8deg); }
+    70% { opacity: 1; transform: scale(1) rotate(0); }
+    100% { opacity: 0.9; transform: scale(1) rotate(0); }
+}
+
+@keyframes cvHeadGasp {
+    0% { transform: rotate(0) translateY(0); }
+    22% { transform: rotate(-7deg) translateY(-6px) scale(1.02); }
+    45% { transform: rotate(-3deg) translateY(-2px); }
+    70%, 100% { transform: rotate(-4.5deg) translateY(-3px); }
+}
+
+@keyframes cvWide {
+    0% { transform: scale(1); }
+    55% { transform: scale(1.22, 1.18); }
+    80% { transform: scale(1.16, 1.14); }
+    100% { transform: scale(1.18, 1.16); }
+}
+
+@keyframes cvPupilShrink {
+    0% { transform: scale(1); }
+    100% { transform: scale(0.62); }
+}
+
+@keyframes cvBrowUp {
+    0% { transform: translateY(0); }
+    55%, 100% { transform: translateY(-7px); }
+}
+
+/* Both hands fly up and hold, like a small gasp. */
+@keyframes cvFlingL {
+    0% { transform: rotate(0); }
+    45% { transform: rotate(-118deg); }
+    70% { transform: rotate(-102deg); }
+    100% { transform: rotate(-108deg); }
+}
+
+@keyframes cvFlingR {
+    0% { transform: rotate(0); }
+    45% { transform: rotate(118deg); }
+    70% { transform: rotate(102deg); }
+    100% { transform: rotate(108deg); }
+}
+
+@keyframes cvSurprise {
+    0% { opacity: 0; transform: scale(0.3); }
+    40% { opacity: 1; transform: scale(1.2); }
+    65%, 100% { opacity: 1; transform: scale(1); }
+}
+
+@media (max-width: 600px) {
+    .mascot-figure { width: 112px; height: 112px; }
+    .mascot-layer.waiting .mascot-bubble { font-size: 15px; padding: 7px 11px; }
+}
+
+/* ---------- still motion, same marks ---------- */
+@media (prefers-reduced-motion: reduce) {
+    .mascot-layer.show.right .cv-head,
+    .mascot-layer.show.right .cv-thumbs,
+    .mascot-layer.show.right .cv-eyes-happy,
+    .mascot-layer.show.right .cv-smile-big,
+    .mascot-layer.show.right .cv-spark-a,
+    .mascot-layer.show.right .cv-spark-b,
+    .mascot-layer.show.right .cv-spark-c,
+    .mascot-layer.show.oops .cv-head,
+    .mascot-layer.show.oops .cv-eye,
+    .mascot-layer.show.oops .cv-pupil,
+    .mascot-layer.show.oops .cv-brow,
+    .mascot-layer.show.oops .cv-mouth-o,
+    .mascot-layer.show.oops .cv-arm-l,
+    .mascot-layer.show.oops .cv-arm-r,
+    .mascot-layer.show.oops .cv-surprise-a,
+    .mascot-layer.show.oops .cv-surprise-b { animation: none; }
+
+    .mascot-layer.show.waiting .cv-person,
+    .mascot-layer.show.waiting .cv-head,
+    .mascot-layer.show.waiting .cv-eye,
+    .mascot-layer.show.waiting .cv-pupil,
+    .mascot-layer.show.waiting .cv-arm-l,
+    .mascot-layer.show.waiting .cv-arm-r { animation: none; }
+
+    .mascot-layer.show.right .cv-thumbs,
+    .mascot-layer.show.right .cv-eyes-happy,
+    .mascot-layer.show.right .cv-smile-big { opacity: 1; }
+    .mascot-layer.show.right .cv-eyes-normal,
+    .mascot-layer.show.right .cv-smile,
+    .mascot-layer.show.right .cv-arm-r { opacity: 0; }
+
+    .mascot-layer.show.oops .cv-mouth-o,
+    .mascot-layer.show.oops .cv-surprise-a,
+    .mascot-layer.show.oops .cv-surprise-b { opacity: 1; }
+    .mascot-layer.show.oops .cv-smile { opacity: 0; }
+}
