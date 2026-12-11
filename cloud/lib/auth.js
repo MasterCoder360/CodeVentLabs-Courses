@@ -8,7 +8,8 @@ import { reply, fail, readJson } from './http.js';
 import { randomHex, hashPassword, safeEqual } from './crypto.js';
 import { cleanName, cleanEmail, cleanPassword } from './validate.js';
 import { createSession, currentSession, publicUser, revokeSession, userByEmail } from './session.js';
-import { loadProgress, saveProgress, sanitizeState } from './progress.js';
+import { saveProgress, sanitizeState } from './progress.js';
+import { effectiveState, roleInfo } from './edu.js';
 import { sendVerification } from './tokens.js';
 import { providersFor } from './oauth.js';
 import { isAdminEmail } from './admin.js';
@@ -100,8 +101,13 @@ export async function handleSignup(request, env) {
     return reply(request, {
         token: session.token,
         expiresAt: session.expiresAt,
-        user: { id: userId, name: name.value, email: email.value, createdAt: now, emailVerified: false },
+        user: {
+            id: userId, name: name.value, email: email.value, createdAt: now,
+            emailVerified: false, role: 'learner', teacherId: null, classCode: null,
+        },
         admin: isAdminEmail(env, email.value),
+        role: 'learner',
+        edu: false,
         state,
         verification,
     }, 201);
@@ -138,12 +144,15 @@ export async function handleLogin(request, env) {
 
     attempts.delete(key);
     const session = await createSession(env, row.id);
+    const user = publicUser(row);
     return reply(request, {
         token: session.token,
         expiresAt: session.expiresAt,
-        user: publicUser(row),
+        user,
         admin: isAdminEmail(env, row.email),
-        state: await loadProgress(env, row.id),
+        ...(await roleInfo(env, row)),
+        providers: await providersFor(env, user.id),
+        state: await effectiveState(env, user),
     });
 }
 
@@ -161,7 +170,9 @@ export async function handleMe(request, env) {
         // Whether this account may open admin.html; the admin routes check
         // the same list again, so this only spares the page a 403.
         admin: isAdminEmail(env, session.user.email),
+        // EDU mode: role, class code and early unlocks.
+        ...(await roleInfo(env, session.user)),
         providers: await providersFor(env, session.user.id),
-        state: await loadProgress(env, session.user.id),
+        state: await effectiveState(env, session.user),
     });
 }

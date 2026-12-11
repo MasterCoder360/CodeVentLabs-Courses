@@ -1,3 +1,9 @@
+/* A lesson a teacher opened early: clickable like the current one, with
+   a soft blue ring so a kid can tell it came from their teacher. */
+.node.unlocked:not(.locked):not(.completed) {
+    box-shadow: 0 0 0 3px #84D8FF, 0 6px 0 #1899D6;
+}
+
 /* ============================================================
    BUY GATE (index.html) — the card after Unit 2 and its styles
    ============================================================ */

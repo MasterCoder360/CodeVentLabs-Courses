@@ -50,7 +50,11 @@ const verifyText = document.getElementById('verifyText');
 let mode = 'login';
 let busy = false;
 let currentState = null;
+let currentUser = null;
+let roleInfo = { role: 'learner', edu: false, teacherName: null, classCode: null };
 let config = { providers: {}, mail: false };
+
+const ROLE_NAMES = { student: 'STUDENT', teacher: 'TEACHER' };
 
 /* ---------- Local progress ---------- */
 function readGuestState() {
@@ -204,6 +208,9 @@ function badge(icon, text, tone) {
 function renderBadges(user, providers) {
     const holder = document.getElementById('profileBadges');
     holder.innerHTML = '';
+    if (ROLE_NAMES[roleInfo.role]) {
+        holder.appendChild(badge(roleInfo.role === 'teacher' ? 'user' : 'users', ROLE_NAMES[roleInfo.role], 'good'));
+    }
     if (user.emailVerified) holder.appendChild(badge('check', 'EMAIL CONFIRMED', 'good'));
     (providers || []).forEach(name => {
         if (PROVIDER_NAMES[name]) holder.appendChild(badge(name, PROVIDER_NAMES[name].toUpperCase()));
@@ -230,19 +237,69 @@ function setAdminLink(isAdmin) {
     if (isAdmin) hydrateIcons(link);
 }
 
-function renderSignedIn(user, state, providers, isAdmin) {
+/* EDU mode: a student sees their teacher and class, a teacher sees the
+   code to hand out, and everyone else can type a code to join. */
+function renderClass() {
+    const card = document.getElementById('classCard');
+    if (!card) return;
+    const statusEl = document.getElementById('classStatus');
+    const form = document.getElementById('classForm');
+    const newCode = document.getElementById('classNewCode');
+    const title = document.getElementById('classTitle');
+
+    roleInfo = roleInfo || { role: 'learner' };
+    const role = roleInfo.role || 'learner';
+    card.hidden = false;
+    newCode.hidden = true;
+    form.hidden = true;
+    statusEl.classList.remove('class-free');
+
+    if (role === 'teacher') {
+        title.textContent = 'Your class';
+        statusEl.textContent = 'Class code ' + (roleInfo.classCode || '—')
+            + '. Give it to your students; they type it on this page.';
+        newCode.hidden = false;
+        hydrateIcons(newCode);
+    } else if (role === 'student') {
+        title.textContent = 'Your class';
+        statusEl.textContent = roleInfo.teacherName
+            ? 'You are in ' + roleInfo.teacherName + '’s class. You have no heart limit and every unit is open.'
+            : 'You are in a class. You have no heart limit and every unit is open.';
+    } else {
+        title.textContent = 'Have a class code?';
+        statusEl.textContent = 'A teacher gave you a code? Type it here to join the class. You then get no heart limit and every unit free.';
+        form.hidden = false;
+    }
+}
+
+function renderSignedIn(user, state, providers, isAdmin, info) {
     signedOutEl.classList.add('hidden');
     resetPanel.classList.add('hidden');
     signedInEl.classList.remove('hidden');
     loadingEl.hidden = true;
 
+    currentUser = user;
+    if (info) {
+        roleInfo = {
+            role: info.role || (info.user && info.user.role) || 'learner',
+            edu: info.edu === true,
+            teacherName: info.teacherName || null,
+            classCode: info.classCode || null,
+        };
+    }
     currentState = state || {};
     document.getElementById('profileName').textContent = user.name || 'Learner';
     document.getElementById('profileEmail').textContent = user.email || '';
     document.getElementById('profileSince').textContent =
         user.createdAt ? 'Member since ' + formatDate(user.createdAt) : '';
     setAdminLink(isAdmin);
+    const teacherLink = document.getElementById('teacherLink');
+    if (teacherLink) {
+        teacherLink.hidden = roleInfo.role !== 'teacher';
+        if (!teacherLink.hidden) hydrateIcons(teacherLink);
+    }
 
+    renderClass();
     renderBadges(user, providers);
     verifyBanner.hidden = true;
     if (!user.emailVerified) {
@@ -255,7 +312,7 @@ function renderSignedIn(user, state, providers, isAdmin) {
         ['zap', state.xp || 0, 'XP'],
         ['flame', state.streak || 0, 'day streak'],
         ['gem', state.gems || 0, 'gems'],
-        ['heart', state.hearts || 0, 'hearts'],
+        ['heart', roleInfo.edu ? '∞' : (state.hearts || 0), 'hearts'],
     ].forEach(([icon, value, label]) => {
         const cell = el('div', 'account-stat');
         const iconWrap = el('span', 'account-stat-icon');
@@ -360,7 +417,7 @@ async function submit() {
         passwordInput.value = '';
         if (mode === 'signup') {
             passwordInput.value = '';
-            renderSignedIn(result.user, state, [], result.admin);
+            renderSignedIn(result.user, state, [], result.admin, result);
             const link = result.verification && result.verification.link;
             if (result.verification && result.verification.sent) {
                 setVerifyMessage('We sent a confirmation link to ' + result.user.email + '.');
@@ -372,7 +429,7 @@ async function submit() {
             return;
         }
 
-        renderSignedIn(result.user, state, result.providers || [], result.admin);
+        renderSignedIn(result.user, state, result.providers || [], result.admin, result);
         await CLOUD.saveProgress(state);
         setSyncText(Date.now());
     } catch (err) {
@@ -453,6 +510,52 @@ document.getElementById('verifyResend').addEventListener('click', async () => {
     }
 });
 
+/* ---------- Join a class (EDU mode) ---------- */
+const classForm = document.getElementById('classForm');
+const classCode = document.getElementById('classCode');
+const classError = document.getElementById('classError');
+
+classForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    classError.hidden = true;
+    const code = classCode.value.trim().toUpperCase();
+    if (!code) {
+        classError.textContent = 'Type the code your teacher gave you.';
+        classError.hidden = false;
+        return;
+    }
+    const button = document.getElementById('classJoin');
+    button.disabled = true;
+    button.textContent = 'JOINING…';
+    try {
+        const data = await CLOUD.joinClass(code);
+        /* The role and the free access are stored on the server, so a
+           reload shows exactly what the account now is. */
+        writeLocalState(data.state, currentUser);
+        location.reload();
+    } catch (err) {
+        classError.textContent = err.message || 'Could not join that class.';
+        classError.hidden = false;
+        button.disabled = false;
+        button.textContent = 'JOIN';
+    }
+});
+
+document.getElementById('classNewCode').addEventListener('click', async () => {
+    const button = document.getElementById('classNewCode');
+    button.disabled = true;
+    try {
+        const data = await CLOUD.teacherCode();
+        roleInfo.classCode = data.classCode;
+        renderClass();
+    } catch (err) {
+        const statusEl = document.getElementById('classStatus');
+        statusEl.textContent = err.message || 'Could not make a new code.';
+    } finally {
+        button.disabled = false;
+    }
+});
+
 /* ---------- Password reset panel ---------- */
 const resetForm = document.getElementById('resetForm');
 const resetPassword = document.getElementById('resetPassword');
@@ -495,7 +598,7 @@ resetForm.addEventListener('submit', async event => {
         writeLocalState(result.state, result.user);
         resetPassword.value = '';
         resetPassword2.value = '';
-        renderSignedIn(result.user, result.state, result.providers || [], result.admin);
+        renderSignedIn(result.user, result.state, result.providers || [], result.admin, result);
         setSyncText(Date.now());
         window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
@@ -584,7 +687,7 @@ async function init() {
     try {
         const data = await CLOUD.me();
         writeLocalState(data.state, data.user);
-        renderSignedIn(data.user, data.state, data.providers || [], data.admin);
+        renderSignedIn(data.user, data.state, data.providers || [], data.admin, data);
     } catch (err) {
         if (err.status === 401) CLOUD.forget();
         loadingEl.hidden = true;

@@ -28,7 +28,13 @@
 
 /* The old robot floated. A person stands. */
 .mascot-layer.show .mascot-figure { animation: none; }
-.mascot-figure { width: 148px; height: 148px; }
+.mascot-figure { width: 148px; height: 148px; position: relative; }
+
+/* ---------- the Rive canvas ----------
+   The SVG above is the fallback. When kid.riv is ready, the canvas
+   fills the same box and the SVG is hidden. */
+.mascot-riv { display: block; width: 100%; height: 100%; }
+.mascot-figure.riv .mascot-svg { display: none; }
 
 /* ---------- joints ---------- */
 .cv-person { transform-box: view-box; transform-origin: 150px 290px; }

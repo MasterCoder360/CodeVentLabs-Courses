@@ -23,10 +23,12 @@
    draws the person, adds the waiting state on the question
    screen, and clears a held reaction for the next question.
 
-   The joint pivots below match the bone set a Rive file would
-   use (hips, spine, neck, two shoulders, two elbows, the book).
-   A .riv export needs a signed-in Rive account, so the site
-   ships this SVG + CSS version of the same rig.
+   The joint pivots below match the bone set of kid.riv (hips,
+   spine, neck, two shoulders, two elbows, the book). The site
+   first draws this SVG, then loads kid.riv with the Rive canvas
+   runtime. When the Rive scene reports that it is ready, the
+   canvas replaces the SVG. If the file or the runtime does not
+   load, the SVG stays and the character still moves.
    ============================================================ */
 (function () {
     'use strict';
@@ -203,6 +205,150 @@
 
     figure.innerHTML = personSvg();
 
+    /* ---------- kid.riv ----------
+       The Rive file holds the same rig with real bones, three
+       animations (waiting, right, oops) in "State Machine 1",
+       and one number input, mood: 0 waits, 1 cheers, 2 gasps.
+       The runtime comes from a CDN, so it can fail. The SVG is
+       already on screen and stays until Rive says it is ready. */
+    const RIV_FILE = 'kid.riv';
+    const RIV_RUNTIME = 'https://cdn.jsdelivr.net/npm/@rive-app/canvas@2.59.0/rive.min.js';
+    const RIV_MACHINE = 'State Machine 1';
+    const SPLASH_POLL_MS = 100;
+    const SPLASH_MAX_MS = 8000;
+
+    let moodInput = null;
+    let moodTimer = 0;
+    let splashTimer = 0;
+
+    /* A file made on the free Rive plan starts with a Rive splash over
+       the whole canvas. The person's box is mostly see-through, so a
+       canvas with clear pixels next to drawn ones holds the scene and
+       not the splash. The poll below waits for that frame instead of
+       guessing a time. */
+    function canvasIsScene(canvas) {
+        const ctx = canvas.getContext('2d');
+        if (!ctx || !canvas.width || !canvas.height) return false;
+        let data = null;
+        try {
+            data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        } catch (err) {
+            return false;
+        }
+        let clear = 0;
+        let total = 0;
+        for (let i = 3; i < data.length; i += 4 * 29) {
+            total++;
+            if (data[i] < 10) clear++;
+        }
+        if (!total) return false;
+        const share = clear / total;
+        return share > 0.4 && share < 0.95;
+    }
+
+    function revealWhenReady(canvas) {
+        const started = Date.now();
+        const check = function () {
+            if (!moodInput) return;
+            if (canvasIsScene(canvas) || Date.now() - started > SPLASH_MAX_MS) {
+                figure.classList.add('riv');
+                return;
+            }
+            splashTimer = setTimeout(check, SPLASH_POLL_MS);
+        };
+        check();
+    }
+
+    function currentMood() {
+        if (!layer.classList.contains('show')) return 0;
+        if (layer.classList.contains('right')) return 1;
+        if (layer.classList.contains('oops')) return 2;
+        return 0;
+    }
+
+    /* A reaction plays once, then the machine goes back to waiting
+       on its own. The input goes back to 0 as well: if it stayed at
+       1 or 2 the machine would enter the reaction again at once. */
+    function driveMood() {
+        const input = moodInput;
+        if (!input) return;
+        const want = currentMood();
+        if (input.value === want) return;
+        input.value = want;
+        clearTimeout(moodTimer);
+        if (want) moodTimer = setTimeout(function () { input.value = 0; }, 1700);
+    }
+
+    function startRive() {
+        const lib = window.rive;
+        if (!lib || !lib.Rive) return;
+
+        const canvas = document.createElement('canvas');
+        canvas.className = 'mascot-riv';
+        canvas.setAttribute('aria-hidden', 'true');
+        figure.appendChild(canvas);
+
+        let view = null;
+        const drop = function () {
+            moodInput = null;
+            clearTimeout(splashTimer);
+            canvas.remove();
+            figure.classList.remove('riv');
+        };
+
+        try {
+            view = new lib.Rive({
+                src: RIV_FILE,
+                canvas: canvas,
+                stateMachines: RIV_MACHINE,
+                autoplay: true,
+                layout: new lib.Layout({
+                    fit: lib.Fit.Contain,
+                    alignment: lib.Alignment.Center
+                }),
+                onLoad: function () {
+                    const inputs = view.stateMachineInputs(RIV_MACHINE) || [];
+                    moodInput = null;
+                    for (let i = 0; i < inputs.length; i++) {
+                        if (inputs[i].name === 'mood') moodInput = inputs[i];
+                    }
+                    view.resizeDrawingSurfaceToCanvas();
+                    driveMood();
+                    /* Keep the SVG in front until the scene's own frames
+                       show, then hand the box to the canvas. */
+                    clearTimeout(splashTimer);
+                    revealWhenReady(canvas);
+                },
+                onLoadError: drop
+            });
+        } catch (err) {
+            drop();
+            return;
+        }
+
+        /* The box changes with the screen width, so the drawing
+           surface follows it. */
+        const fit = function () {
+            if (view) view.resizeDrawingSurfaceToCanvas();
+        };
+        if (typeof ResizeObserver === 'function') {
+            new ResizeObserver(fit).observe(figure);
+        } else {
+            window.addEventListener('resize', fit);
+        }
+    }
+
+    function loadRive() {
+        if (window.rive && window.rive.Rive) { startRive(); return; }
+        const tag = document.createElement('script');
+        tag.src = RIV_RUNTIME;
+        tag.async = true;
+        tag.onload = startRive;
+        document.head.appendChild(tag);
+    }
+
+    loadRive();
+
     /* ---------- states ---------- */
     const WAITING_LINES = ['Take your time.', 'No rush.', 'Think it through.', 'Ready when you are.'];
     let line = -1;
@@ -235,7 +381,7 @@
         return !!playerBody.querySelector('.p-question');
     }
 
-    function sync() {
+    function syncClasses() {
         if (player.classList.contains('hidden')) {
             hidePerson();
             return;
@@ -247,6 +393,12 @@
         }
         if (questionOnScreen()) wait();
         else if (layer.classList.contains('waiting')) hidePerson();
+    }
+
+    /* The classes pick the state; the Rive input follows them. */
+    function sync() {
+        syncClasses();
+        driveMood();
     }
 
     /* A new question clears the mark from the last answer. */

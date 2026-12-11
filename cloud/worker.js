@@ -23,8 +23,16 @@
 
      GET  /api/admin/overview    accounts + totals (the owner's session)
      POST /api/admin/grant       give/take hearts, gems or XP (owner's session)
+     POST /api/admin/role        set learner / student / teacher (owner)
      GET  /api/admin/users       list accounts   (X-Admin-Token)
      POST /api/admin/prune       delete accounts not in a keep list
+
+   EDU mode (lib/edu.js):
+
+     POST /api/edu/join          join a class with a teacher's code
+     GET  /api/teacher/overview  a teacher's students, progress, accuracy
+     POST /api/teacher/unlock    open or close one lesson early
+     POST /api/teacher/code      a fresh class code
 
    Storage is a D1 database (binding: DB). This file only routes;
    lib/http.js has the shared HTTP helpers, lib/db.js the schema,
@@ -39,12 +47,16 @@ import { ensureSchema } from './lib/db.js';
 import { handleSignup, handleLogin, handleLogout, handleMe } from './lib/auth.js';
 import { currentSession } from './lib/session.js';
 import { sanitizeState, loadProgress, saveProgress } from './lib/progress.js';
+import {
+    applyEdu, handleJoinClass, handleTeacherOverview,
+    handleTeacherUnlock, handleTeacherCode, handleAdminRole, isEdu,
+} from './lib/edu.js';
 import { handleVerify, handleVerifyResend, handleForgot, handleReset } from './lib/tokens.js';
 import { handleOauthStart, handleOauthCallback, providerStatus } from './lib/oauth.js';
 import { handleAdminOverview, handleAdminGrant, handleAdminUsers, handleAdminPrune } from './lib/admin.js';
 import { mailConfigured, siteUrl } from './lib/mail.js';
 
-const VERSION = '4';
+const VERSION = '5';
 
 async function handleSaveProgress(request, env) {
     const session = await currentSession(request, env);
@@ -58,6 +70,15 @@ async function handleSaveProgress(request, env) {
     const stored = await loadProgress(env, session.user.id);
     state.paid = stored.paid === true;
     state.paidAt = stored.paidAt || 0;
+    /* A teacher's early unlocks are written by the teacher, never by the
+       device that sends a save. */
+    state.unlocked = stored.unlocked;
+    /* EDU accounts keep their free access and full hearts whatever this
+       request claims. */
+    if (isEdu(session.user)) {
+        applyEdu(state, session.user);
+        state.paidAt = stored.paidAt || state.paidAt;
+    }
     const savedAt = await saveProgress(env, session.user.id, state);
     return reply(request, { ok: true, savedAt, state });
 }
@@ -105,8 +126,14 @@ export default {
                 return await handleOauthCallback(request, env, oauth[1], url);
             }
 
+            if (url.pathname === '/api/edu/join' && post) return await handleJoinClass(request, env);
+            if (url.pathname === '/api/teacher/overview' && request.method === 'GET') return await handleTeacherOverview(request, env);
+            if (url.pathname === '/api/teacher/unlock' && post) return await handleTeacherUnlock(request, env);
+            if (url.pathname === '/api/teacher/code' && post) return await handleTeacherCode(request, env);
+
             if (url.pathname === '/api/admin/overview' && request.method === 'GET') return await handleAdminOverview(request, env);
             if (url.pathname === '/api/admin/grant' && post) return await handleAdminGrant(request, env);
+            if (url.pathname === '/api/admin/role' && post) return await handleAdminRole(request, env);
             if (url.pathname === '/api/admin/users' && request.method === 'GET') return await handleAdminUsers(request, env);
             if (url.pathname === '/api/admin/prune' && post) return await handleAdminPrune(request, env);
 

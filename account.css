@@ -1,3 +1,18 @@
+/* EDU mode: join a class, or see the class you are in. */
+.class-status {
+    font-size: 14px;
+    line-height: 1.6;
+    color: #777;
+    margin-bottom: 12px;
+}
+.class-join { margin-top: 4px; }
+.class-join .field-inline .btn-primary { padding: 13px 22px; }
+.class-join[hidden] { display: none; }
+.class-new-code { display: inline-flex; align-items: center; gap: 8px; }
+.class-new-code[hidden] { display: none; }
+.class-new-code .icon { width: 16px; height: 16px; }
+#classCard[hidden] { display: none; }
+
 /* ============================================================
    ACCOUNTS PAGE (account.html)
    ============================================================ */

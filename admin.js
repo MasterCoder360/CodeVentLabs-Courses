@@ -31,6 +31,7 @@ const searchEl = document.getElementById('adminSearch');
 const refreshBtn = document.getElementById('adminRefresh');
 
 let everyone = [];
+let teachers = [];
 let joinedThisWeek = 0;
 let busy = false;
 
@@ -87,6 +88,8 @@ function showDenied(kind) {
 const CARDS = [
     ['users', 'accounts', 'Accounts'],
     ['shield-check', 'verified', 'Email confirmed'],
+    ['user', 'teachers', 'Teachers'],
+    ['users', 'students', 'Students'],
     ['book', 'learners', 'Learners with progress'],
     ['check', 'lessons', 'Lessons finished'],
     ['package', 'paid', 'Paid learners'],
@@ -132,6 +135,8 @@ function renderRows() {
         const hearts = el('td', 'num', String(user.hearts === undefined ? 5 : user.hearts));
         const gems = el('td', 'num', String(user.gems || 0));
 
+        const edu = eduCell(user);
+
         const status = el('td');
         const chip = el('span', 'badge' + (user.emailVerified ? ' good' : ''));
         chip.appendChild(iconEl(user.emailVerified ? 'check' : 'mail'));
@@ -146,7 +151,7 @@ function renderRows() {
 
         const actions = grantCell(user);
 
-        [who, joined, lessons, xp, hearts, gems, status, actions]
+        [who, joined, lessons, xp, hearts, gems, status, edu, actions]
             .forEach(cell => row.appendChild(cell));
         rowsEl.appendChild(row);
     });
@@ -199,14 +204,91 @@ function grantCell(user) {
     return cell;
 }
 
+/* ---------- EDU role ----------
+   One select changes what the account is; for a student a second select
+   picks the teacher. Both save as soon as they change, and the row is
+   redrawn from the Worker's answer. */
+const ROLE_LABELS = [
+    ['learner', 'Learner'],
+    ['student', 'Student'],
+    ['teacher', 'Teacher'],
+];
+
+function eduCell(user) {
+    const cell = el('td', 'admin-edu');
+
+    const role = el('select', 'admin-role-select');
+    role.setAttribute('aria-label', 'Role for ' + (user.name || user.email));
+    ROLE_LABELS.forEach(([value, label]) => {
+        const option = el('option', '', label);
+        option.value = value;
+        if ((user.role || 'learner') === value) option.selected = true;
+        role.appendChild(option);
+    });
+    role.addEventListener('change', () => setRole(user, role.value, user.teacherId));
+    cell.appendChild(role);
+
+    if (user.role === 'student') {
+        const picker = el('select', 'admin-teacher-select');
+        picker.setAttribute('aria-label', 'Teacher for ' + (user.name || user.email));
+        const none = el('option', '', 'No teacher yet');
+        none.value = '';
+        picker.appendChild(none);
+        teachers.forEach(teacher => {
+            const option = el('option', '', teacher.name + (teacher.classCode ? ' · ' + teacher.classCode : ''));
+            option.value = teacher.id;
+            if (user.teacherId === teacher.id) option.selected = true;
+            picker.appendChild(option);
+        });
+        picker.addEventListener('change', () => setRole(user, 'student', picker.value || null));
+        cell.appendChild(picker);
+    }
+
+    if (user.role === 'teacher' && user.classCode) {
+        cell.appendChild(el('span', 'admin-code', 'Code ' + user.classCode));
+    }
+    if (user.role === 'student' && user.teacherName) {
+        cell.appendChild(el('span', 'admin-code', 'of ' + user.teacherName));
+    }
+    return cell;
+}
+
+async function setRole(user, role, teacherId) {
+    if (busy) return;
+    busy = true;
+    hideError();
+    try {
+        const data = await CLOUD.adminSetRole(user.id, role, teacherId);
+        const saved = data.user || {};
+        user.role = saved.role || role;
+        user.teacherId = saved.teacherId || null;
+        user.teacherName = saved.teacherName || null;
+        user.classCode = saved.classCode || null;
+        /* A new teacher joins the picker on the next row. */
+        if (user.role === 'teacher' && !teachers.some(t => t.id === user.id)) {
+            teachers.push({ id: user.id, name: user.name, email: user.email, classCode: user.classCode });
+        }
+        renderStats(recomputeTotals());
+        renderRows();
+    } catch (err) {
+        showError(err.message || 'Could not change that role.');
+    } finally {
+        busy = false;
+        hydrateIcons(document);
+    }
+}
+
 /* Totals after an adjustment, so the cards never disagree with the rows. */
 function recomputeTotals() {
     const totals = {
         accounts: everyone.length, verified: 0, learners: 0, paid: 0, lessons: 0,
         xp: 0, gems: 0, hearts: 0, newThisWeek: joinedThisWeek,
+        teachers: 0, students: 0,
     };
     everyone.forEach(user => {
         if (user.emailVerified) totals.verified += 1;
+        if (user.role === 'teacher') totals.teachers += 1;
+        if (user.role === 'student') totals.students += 1;
         if (user.lessons) totals.learners += 1;
         if (user.paid) totals.paid += 1;
         totals.lessons += Number(user.lessons) || 0;
@@ -247,6 +329,7 @@ async function grant(user, changes) {
 function showPanel(data) {
     hideError();
     everyone = Array.isArray(data.users) ? data.users : [];
+    teachers = Array.isArray(data.teachers) ? data.teachers : [];
     joinedThisWeek = Number((data.totals || {}).newThisWeek) || 0;
 
     loadingEl.hidden = true;

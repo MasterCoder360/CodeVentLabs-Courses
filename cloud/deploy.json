@@ -13,6 +13,7 @@
     { "name": "lib/tokens.js", "type": "esm", "path": "./lib/tokens.js" },
     { "name": "lib/oauth.js", "type": "esm", "path": "./lib/oauth.js" },
     { "name": "lib/admin.js", "type": "esm", "path": "./lib/admin.js" },
-    { "name": "lib/progress.js", "type": "esm", "path": "./lib/progress.js" }
+    { "name": "lib/progress.js", "type": "esm", "path": "./lib/progress.js" },
+    { "name": "lib/edu.js", "type": "esm", "path": "./lib/edu.js" }
   ]
 }

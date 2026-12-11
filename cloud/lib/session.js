@@ -13,6 +13,10 @@ export function publicUser(row) {
         email: row.email,
         createdAt: row.created_at,
         emailVerified: !!row.email_verified,
+        /* EDU mode: 'learner' | 'student' | 'teacher'. */
+        role: row.role || 'learner',
+        teacherId: row.teacher_id || null,
+        classCode: row.class_code || null,
     };
 }
 
@@ -38,7 +42,8 @@ export async function currentSession(request, env) {
     const row = await env.DB.prepare(
         `SELECT s.token_hash AS token_hash, s.expires_at AS expires_at,
                 u.id AS id, u.name AS name, u.email AS email,
-                u.created_at AS created_at, u.email_verified AS email_verified
+                u.created_at AS created_at, u.email_verified AS email_verified,
+                u.role AS role, u.teacher_id AS teacher_id, u.class_code AS class_code
            FROM sessions s JOIN users u ON u.id = s.user_id
           WHERE s.token_hash = ?`
     ).bind(tokenHash).first();
@@ -61,14 +66,16 @@ export async function revokeAllSessions(env, userId) {
 
 export async function userByEmail(env, email) {
     return env.DB.prepare(
-        `SELECT id, name, email, password_hash, salt, created_at, email_verified
+        `SELECT id, name, email, password_hash, salt, created_at, email_verified,
+                role, teacher_id, class_code
            FROM users WHERE email = ?`
     ).bind(email).first();
 }
 
 export async function userById(env, id) {
     return env.DB.prepare(
-        `SELECT id, name, email, password_hash, salt, created_at, email_verified
+        `SELECT id, name, email, password_hash, salt, created_at, email_verified,
+                role, teacher_id, class_code
            FROM users WHERE id = ?`
     ).bind(id).first();
 }

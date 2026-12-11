@@ -9,8 +9,14 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash  TEXT NOT NULL,         -- PBKDF2-SHA256, hex
     salt           TEXT NOT NULL,         -- random 16 bytes, hex
     created_at     INTEGER NOT NULL,
-    email_verified INTEGER NOT NULL DEFAULT 0
+    email_verified INTEGER NOT NULL DEFAULT 0,
+    role           TEXT NOT NULL DEFAULT 'learner',  -- 'learner' | 'student' | 'teacher'
+    teacher_id     TEXT,                             -- a student's teacher
+    class_code     TEXT                              -- a teacher's join code (unique)
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS users_class_code
+    ON users (class_code) WHERE class_code IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS sessions (
     token_hash TEXT PRIMARY KEY,          -- SHA-256 of the bearer token

@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Teacher | CodeVent Labs</title>
+    <meta name="description" content="Teacher dashboard for CodeVent Labs Courses: class code, student progress and early lesson unlocks.">
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="icon" href="favicon.ico" sizes="any">
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="account.css">
+    <link rel="stylesheet" href="admin.css?v=4">
+    <link rel="stylesheet" href="teacher.css">
+</head>
+<body class="courses-page account-page admin-page teacher-page">
+
+    <!-- ===== NAVBAR (same style as labs.cosmospark.org) ===== -->
+    <nav class="navbar" id="navbar">
+        <div class="navbar-inner">
+            <div class="nav-left">
+                <a href="https://labs.cosmospark.org" class="nav-link">Home</a>
+                <a href="index.html" class="nav-link">Courses</a>
+                <a href="install.html" class="nav-link">Install</a>
+                <a href="https://labs.cosmospark.org" class="nav-link">View More</a>
+                <a href="https://labs.cosmospark.org" class="nav-link">Our Goal</a>
+            </div>
+
+            <div class="logo">
+                <img src="navlogo.png" alt="CodeVent Labs" class="logo-default" id="logoDefault">
+                <img src="navlogo2.png" alt="CodeVent Labs" class="logo-scrolled" id="logoScrolled">
+            </div>
+
+            <div class="nav-right">
+                <a href="account.html" class="icon-btn" aria-label="Account" title="Account">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                        <circle cx="12" cy="7" r="4"></circle>
+                    </svg>
+                </a>
+                <a href="teacher.html" class="icon-btn active" aria-label="Teacher" title="Teacher">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                        <circle cx="9" cy="7" r="4"></circle>
+                        <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                        <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                    </svg>
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="account-wrap admin-wrap">
+
+        <header class="account-hero">
+            <div class="account-hero-icon" data-icon="users"></div>
+            <h1>Teacher</h1>
+            <p>Your class code, each student's progress and accuracy, and the lessons you open early.</p>
+        </header>
+
+        <p class="account-loading" id="teacherLoading">
+            <span data-icon="loader-circle"></span> Checking your account…
+        </p>
+
+        <!-- ===== NOT A TEACHER ===== -->
+        <section class="account-panel hidden" id="teacherDenied">
+            <div class="account-card admin-denied">
+                <div class="admin-denied-icon" data-icon="lock"></div>
+                <h2 class="card-title" id="deniedTitle">Teachers only</h2>
+                <p class="admin-denied-text" id="deniedText">
+                    This page belongs to teacher accounts. Ask the site owner to set your account to Teacher.
+                </p>
+                <p class="admin-denied-actions">
+                    <a class="btn-primary" id="deniedAction" href="account.html">GO TO YOUR ACCOUNT</a>
+                    <a class="admin-plain-link" href="index.html">Back to the course map</a>
+                </p>
+            </div>
+        </section>
+
+        <!-- ===== THE TEACHER ===== -->
+        <section class="account-panel hidden" id="teacherPanel">
+            <div class="account-card code-card">
+                <div class="admin-bar">
+                    <div>
+                        <h2 class="card-title" id="codeTitle">Your class code</h2>
+                        <p class="admin-sub">A student types this on their account page to join your class.</p>
+                    </div>
+                    <button type="button" class="btn-secondary admin-refresh" id="codeRefresh">
+                        <span data-icon="refresh-cw"></span> NEW CODE
+                    </button>
+                </div>
+                <p class="class-code-big" id="classCode">—</p>
+                <p class="admin-sub" id="codeNote">Joining gives a student no heart limit and every unit free.</p>
+            </div>
+
+            <div class="account-card">
+                <div class="admin-bar">
+                    <div>
+                        <h2 class="card-title">Students</h2>
+                        <p class="admin-sub" id="studentCount"></p>
+                    </div>
+                    <button type="button" class="btn-secondary admin-refresh" id="teacherRefresh">
+                        <span data-icon="refresh-cw"></span> REFRESH
+                    </button>
+                </div>
+
+                <div id="studentList"></div>
+                <p class="admin-empty" id="studentEmpty" hidden>
+                    No students yet. Give them your class code; they appear here as soon as they join.
+                </p>
+                <p class="admin-foot">
+                    Accuracy is the best score a student reached in each lesson. “Unlock” opens a lesson before its turn in the course.
+                </p>
+            </div>
+
+            <p class="account-back">
+                <a href="account.html">Your own account</a> · <a href="index.html">Course map</a>
+            </p>
+        </section>
+
+        <p class="form-error admin-error" id="teacherError" role="alert" hidden></p>
+    </main>
+
+    <footer class="footer">
+        <p>CodeVent Labs · <a href="https://labs.cosmospark.org">labs.cosmospark.org</a> · <a href="index.html">Courses</a> · <a href="install.html">Install the app</a></p>
+    </footer>
+
+    <script src="icons.js"></script>
+    <script src="pwa.js"></script>
+    <script src="lessons.js"></script>
+    <script src="lessons-units-2.js"></script>
+    <script src="lessons-units-3.js"></script>
+    <script src="lessons-units-4.js"></script>
+    <script src="lessons-units-5.js"></script>
+    <script src="lessons-units-6.js"></script>
+    <script src="cloud.js?v=4"></script>
+    <script src="teacher.js"></script>
+</body>
+</html>

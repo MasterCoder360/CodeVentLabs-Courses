@@ -46,8 +46,11 @@ const DEFAULT_STATE = {
     hearts: 5,
     heartsAt: 0,           // when the countdown to the next heart started (0 = full)
     premium: false,        // the owner's account never runs out of hearts
+    edu: false,            // EDU mode (student or teacher): no heart limit, all units free
     paid: false,           // owner-granted access to the units after Unit 2
     paidAt: 0,
+    unlocked: [],          // lessons a teacher opened early for this student
+    scores: {},            // { lessonId: { acc, at } } — best accuracy, for the teacher
     streak: 0,
     lastActive: null,      // ISO date string of last completed lesson
     completed: {},         // { courseId: [lessonId, ...] }
@@ -82,8 +85,14 @@ let state = loadState();
 const MAX_HEARTS = 5;
 const HEART_REFILL_MS = 30 * 60 * 1000;
 
+/* The owner's account and every EDU account (teacher or student) never
+   lose a heart. */
+function freeHearts() {
+    return state.premium === true || state.edu === true;
+}
+
 function normalizeHearts() {
-    if (state.premium) {
+    if (freeHearts()) {
         state.hearts = MAX_HEARTS;
         state.heartsAt = 0;
         return;
@@ -99,7 +108,7 @@ function normalizeHearts() {
 /* Add every heart that has finished its countdown. Returns true when the
    bar changed, so callers know to save and redraw. */
 function refillHearts(now) {
-    if (state.premium) {
+    if (freeHearts()) {
         if (state.hearts === MAX_HEARTS) return false;
         state.hearts = MAX_HEARTS;
         state.heartsAt = 0;
@@ -122,13 +131,13 @@ function refillHearts(now) {
 }
 
 function spendHeart() {
-    if (state.premium) return;
+    if (freeHearts()) return;
     if (state.hearts >= MAX_HEARTS) state.heartsAt = Date.now();
     state.hearts = Math.max(0, state.hearts - 1);
 }
 
 function heartRefillLabel() {
-    if (state.premium) return 'unlimited';
+    if (freeHearts()) return 'unlimited';
     if (state.hearts >= MAX_HEARTS) return 'hearts';
     const started = state.heartsAt || Date.now();
     const left = Math.max(0, HEART_REFILL_MS - (Date.now() - started));
@@ -174,6 +183,7 @@ function signOutLocally() {
     if (typeof CLOUD !== 'undefined') CLOUD.forget();
     state.user = null;
     state.premium = false;
+    state.edu = false;
     state.paid = false;
     state.paidAt = 0;
     normalizeHearts();
@@ -192,7 +202,11 @@ async function restoreCloudAccount() {
         const data = await CLOUD.me();
         const merged = CLOUD.mergeProgress(progressOf(state), data.state);
         applyingRemote = true;
-        state = Object.assign(loadState(), merged, { user: data.user, premium: !!data.admin });
+        state = Object.assign(loadState(), merged, {
+            user: data.user,
+            premium: !!data.admin,
+            edu: data.edu === true,
+        });
         normalizeHearts();
         refillHearts();
         saveState();
@@ -226,12 +240,13 @@ function renderStats() {
     document.getElementById('statStreak').textContent = state.streak;
     document.getElementById('statXP').textContent = state.xp;
     document.getElementById('statGems').textContent = state.gems;
-    document.getElementById('statHearts').textContent = state.premium ? '∞' : state.hearts;
+    document.getElementById('statHearts').textContent = freeHearts() ? '∞' : state.hearts;
     const heartLabel = document.getElementById('statHeartLabel');
     if (heartLabel) heartLabel.textContent = heartRefillLabel();
     const heartPill = document.getElementById('statHearts').closest('.stat-pill');
     if (heartPill) {
-        heartPill.title = state.premium ? 'Premium account: unlimited hearts'
+        heartPill.title = freeHearts()
+            ? (state.edu ? 'EDU class: unlimited hearts' : 'Premium account: unlimited hearts')
             : state.hearts >= MAX_HEARTS ? 'Hearts full'
             : 'One heart every 30 minutes — next in ' + heartRefillLabel().replace('next ', '');
     }
@@ -296,17 +311,21 @@ function completedSet() {
 function renderPath() {
     const done = completedSet();
     const paidOpen = hasPaidAccess();
+    // A teacher can open single lessons ahead of the order (EDU mode).
+    const early = new Set(Array.isArray(state.unlocked) ? state.unlocked : []);
     // Nodes unlock strictly in map order: the first unfinished node is "current".
     // The paid half is skipped until the owner marks the account as paid.
     const currentNode = nodes.find(n => !done.has(n.dataset.lesson)
-                                       && !(n.dataset.paid && !paidOpen));
+                                       && !(n.dataset.paid && !paidOpen)
+                                       && !early.has(n.dataset.lesson));
 
     nodes.forEach(node => {
         const id = node.dataset.lesson;
-        node.classList.remove('completed', 'current', 'locked');
+        node.classList.remove('completed', 'current', 'locked', 'unlocked');
         if (done.has(id)) node.classList.add('completed');
         else if (node.dataset.paid && !paidOpen) node.classList.add('locked');
         else if (node === currentNode) node.classList.add('current');
+        else if (early.has(id)) node.classList.add('unlocked');
         else node.classList.add('locked');
     });
 
@@ -342,7 +361,7 @@ const paywallBuy = document.getElementById('paywallBuy');
 const paywallModalBuy = document.getElementById('paywallModalBuy');
 
 function hasPaidAccess() {
-    return state.paid === true || state.premium === true;
+    return state.paid === true || state.premium === true || state.edu === true;
 }
 
 function renderPaywall() {
@@ -791,6 +810,14 @@ function finishLesson() {
         run.phase = 'retry';
         renderPlayer();
         return;
+    }
+
+    /* Keep the best accuracy for this lesson: the teacher dashboard reads
+       it as the student's record. */
+    if (!state.scores) state.scores = {};
+    const previousScore = state.scores[run.id];
+    if (!previousScore || run.accuracy > (Number(previousScore.acc) || 0)) {
+        state.scores[run.id] = { acc: run.accuracy, at: Date.now() };
     }
 
     const list = state.completed[state.course] || (state.completed[state.course] = []);

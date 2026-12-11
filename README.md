@@ -17,7 +17,7 @@ Duolingo-style course map for CodeVent Labs (CosmosPark). Static site, deployabl
 ## Accounts & cloud progress
 The site stays static; only accounts and progress live in the cloud.
 
-- API: `https://codevent-labs-accounts-u0ia1p-preview.freebuff.site` — Worker in `cloud/worker.js`, D1 database bound as `DB`
+- API: `https://codevent-labs-accounts-u0ia1p.freebuff.site` (production) — Worker in `cloud/worker.js`, D1 database bound as `DB`. The preview copy of the same Worker is `https://codevent-labs-accounts-u0ia1p-preview.freebuff.site`
 - Routes: `POST /api/signup`, `POST /api/login`, `POST /api/logout`, `GET /api/me`, `PUT /api/progress`
 - Email routes: `POST /api/verify`, `POST /api/verify/resend`, `POST /api/password/forgot`, `POST /api/password/reset`
 - Social routes: `GET /api/oauth/{github|google}/start` and `/callback`
@@ -63,6 +63,23 @@ curl -X POST -H "X-Admin-Token: $ADMIN_TOKEN" -H 'Content-Type: application/json
 ```
 
 Local development: `cloud/test-api.mjs` runs a full pass (sign-up, verification, reset, progress, prune) against a local `wrangler dev`. Set `MAIL_DEV_ECHO=1` to get emailed links back in the JSON, and `MAIL_ENDPOINT` to point at a throwaway HTTP server instead of Resend.
+
+### EDU mode
+Three roles sit on top of the normal accounts, and the owner sets them in `admin.html`:
+
+| Role | What it gets |
+| --- | --- |
+| Learner | the normal course: hearts, and the paywall after Unit 2 |
+| Student | no heart limit, every unit free, and the lessons a teacher opens early |
+| Teacher | the same free access, a class code and `teacher.html` |
+
+- The owner changes an account's role in the **EDU role** column of `admin.html`, and picks the teacher for a student there.
+- A kid joins a class by typing the teacher's six-character code on `account.html` (`POST /api/edu/join`).
+- `teacher.html` lists that teacher's students with lessons finished, accuracy (best score per lesson), XP, streak and last activity. **UNLOCK** opens one lesson ahead of the course order for that student.
+- Access is enforced on the server: a student's save cannot remove the free access or add an unlock, and only the student's own teacher (or the owner) can unlock a lesson.
+- The course page reads `unlocked` and opens those nodes early; the rest keep the normal order.
+- API: `POST /api/edu/join`, `GET /api/teacher/overview`, `POST /api/teacher/unlock`, `POST /api/teacher/code`, `POST /api/admin/role`.
+- `cloud/test-edu.mjs` checks the whole flow against a local `wrangler dev` (owner, teacher, student, forged save, unlock, demotion).
 
 ## Deploy (GitHub Pages)
 1. Settings → Pages → Source: `Deploy from a branch` → `main` / `(root)`.

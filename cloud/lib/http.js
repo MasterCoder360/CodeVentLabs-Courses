@@ -16,7 +16,11 @@ export function allowedOrigin(origin) {
     if (!origin) return false;
     if (ALLOWED_ORIGINS.has(origin)) return true;
     // Local development (any port) so the page can be tested locally.
-    return /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(origin);
+    if (/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(origin)) return true;
+    // The preview hosts of the workspace that develops this site, so the
+    // owner can try a change before it reaches GitHub Pages.
+    if (/^https:\/\/[a-z0-9-]+\.agent37\.app$/.test(origin)) return true;
+    return /^https:\/\/pv-[a-z0-9-]+\.freebuff\.site$/.test(origin);
 }
 
 export function corsHeaders(request) {

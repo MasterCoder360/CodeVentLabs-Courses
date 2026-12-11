@@ -171,11 +171,37 @@
                     <p class="profile-since" id="profileSince"></p>
                     <p class="profile-badges" id="profileBadges"></p>
                 </div>
+                <a class="btn-secondary admin-link" id="teacherLink" href="teacher.html" hidden>
+                    <span data-icon="users"></span> TEACHER
+                </a>
                 <a class="btn-secondary admin-link" id="adminLink" href="admin.html" hidden>
                     <span data-icon="shield-check"></span> ADMIN
                 </a>
                 <button type="button" class="btn-secondary" id="signOut">
                     <span data-icon="log-out"></span> SIGN OUT
+                </button>
+            </div>
+
+            <!-- ===== EDU CLASS ===== -->
+            <div class="account-card" id="classCard" hidden>
+                <h2 class="card-title" id="classTitle">Class</h2>
+                <p class="class-status" id="classStatus"></p>
+
+                <form class="class-join" id="classForm" novalidate hidden>
+                    <div class="field">
+                        <label for="classCode">Class code</label>
+                        <div class="field-inline">
+                            <input id="classCode" type="text" maxlength="10" autocomplete="off"
+                                   autocapitalize="characters" spellcheck="false"
+                                   placeholder="e.g. K7M2PQ">
+                            <button type="submit" class="btn-primary" id="classJoin">JOIN</button>
+                        </div>
+                    </div>
+                    <p class="form-error" id="classError" role="alert" hidden></p>
+                </form>
+
+                <button type="button" class="btn-secondary class-new-code" id="classNewCode" hidden>
+                    <span data-icon="refresh-cw"></span> NEW CODE
                 </button>
             </div>
 
@@ -209,7 +235,7 @@
     <script src="icons.js"></script>
     <script src="pwa.js"></script>
     <script src="lessons.js"></script>
-    <script src="cloud.js"></script>
-    <script src="account.js"></script>
+    <script src="cloud.js?v=4"></script>
+    <script src="account.js?v=3"></script>
 </body>
 </html>

@@ -1,0 +1,134 @@
+/* ============================================================
+   TEACHER PAGE (teacher.html) — builds on account.css + admin.css
+   ============================================================ */
+
+.teacher-page .admin-wrap { max-width: 1000px; }
+.teacher-page #teacherPanel.hidden,
+.teacher-page #teacherDenied.hidden { display: none; }
+
+.code-card { border-color: #D7F0FF; background: #F7FCFF; }
+.class-code-big {
+    font-family: 'Poppins', system-ui, sans-serif;
+    font-size: 40px;
+    font-weight: 800;
+    letter-spacing: 8px;
+    color: #1CB0F6;
+    margin: 4px 0 10px;
+    word-break: break-all;
+}
+#codeRefresh[hidden] { display: none; }
+
+/* ---------- One student ---------- */
+.student-card {
+    border: 2px solid #E5E5E5;
+    border-radius: 16px;
+    padding: 16px;
+    margin-bottom: 14px;
+    background: #fff;
+}
+.student-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: flex-start;
+    justify-content: space-between;
+}
+.student-name { font-size: 17px; font-weight: 800; color: #3C3C3C; margin: 0 0 2px; }
+.student-email {
+    display: block;
+    font-size: 12.5px;
+    color: #999;
+    word-break: break-all;
+}
+.student-teacher {
+    display: block;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: #1CB0F6;
+    margin-top: 4px;
+}
+.student-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(64px, auto));
+    gap: 8px;
+}
+.student-stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 8px 10px;
+    background: #F7F7F7;
+    border-radius: 12px;
+    min-width: 68px;
+}
+.student-stat .icon { width: 16px; height: 16px; color: #AFAFAF; }
+.student-stat b { font-size: 15px; font-weight: 800; color: #3C3C3C; }
+.student-stat span {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: #AFAFAF;
+}
+.student-meta { font-size: 12.5px; color: #999; margin: 12px 0 8px; }
+
+.student-lessons summary {
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 800;
+    color: #1CB0F6;
+    padding: 6px 0;
+    list-style: none;
+}
+.student-lessons summary::-webkit-details-marker { display: none; }
+.student-lessons summary::before { content: '▸ '; }
+.student-lessons[open] summary::before { content: '▾ '; }
+
+.unit-block { margin-top: 10px; }
+.unit-title {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+    color: #AFAFAF;
+    margin: 0 0 6px;
+}
+.unlock-list { list-style: none; margin: 0; padding: 0; }
+.unlock-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 0;
+    border-bottom: 2px solid #F7F7F7;
+}
+.unlock-row:last-child { border-bottom: none; }
+.unlock-name {
+    flex: 1;
+    font-size: 13.5px;
+    color: #3C3C3C;
+    min-width: 0;
+}
+.unlock-row.done .unlock-name { color: #999; }
+.unlock-chip {
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    padding: 4px 8px;
+    border-radius: 8px;
+    background: #F3F3F3;
+    color: #AFAFAF;
+    white-space: nowrap;
+}
+.unlock-row.done .unlock-chip { background: #D7FFB8; color: #4B8C00; }
+.unlock-row.open .unlock-chip { background: #D7F0FF; color: #1899D6; }
+.unlock-btn { min-width: 68px; }
+.unlock-gap { width: 68px; }
+
+@media (max-width: 620px) {
+    .class-code-big { font-size: 30px; letter-spacing: 5px; }
+    .student-stats { grid-template-columns: repeat(2, minmax(64px, 1fr)); width: 100%; }
+    .unlock-name { font-size: 12.5px; }
+}

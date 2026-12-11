@@ -13,7 +13,7 @@
    Changing servers means changing CLOUD_API and nothing else.
    ============================================================ */
 
-const CLOUD_API = 'https://codevent-labs-accounts-u0ia1p-preview.freebuff.site';
+const CLOUD_API = 'https://codevent-labs-accounts-u0ia1p.freebuff.site';
 
 /* Same key script.js uses for the local (guest) game state. */
 const CVL_STORAGE_KEY = 'cvl_courses_v1';
@@ -85,6 +85,7 @@ const CLOUD = (() => {
         const base = Object.assign({
             course: 'python', xp: 0, gems: 500, hearts: 5, heartsAt: 0,
             streak: 0, lastActive: null, completed: {}, adminAt: 0,
+            unlocked: [], scores: {}, paid: false, paidAt: 0,
         }, remote || {});
         if (!local) return base;
 
@@ -98,9 +99,24 @@ const CLOUD = (() => {
             if (ids.size) completed[courseId] = Array.from(ids);
         });
 
+        /* Best accuracy per lesson, so a replay never lowers the record a
+           teacher sees. */
+        const scores = {};
+        const allScores = Object.assign({}, base.scores || {}, local.scores || {});
+        Object.keys(allScores).forEach(id => {
+            const a = (base.scores || {})[id] || {};
+            const b = (local.scores || {})[id] || {};
+            scores[id] = (Number(b.acc) || 0) > (Number(a.acc) || 0) ? b : a;
+        });
+
         const best = (a, b) => Math.max(Number(a) || 0, Number(b) || 0);
         const adminChanged = Number(base.adminAt || 0) > Number(local.adminAt || 0);
         return {
+            /* EDU mode reads both: the server decides the role, this page
+               only displays the result. */
+            edu: base.edu === true || local.edu === true,
+            unlocked: Array.isArray(base.unlocked) ? base.unlocked : [],
+            scores,
             /* Paid access only ever comes from the server, so clearing it in
                the browser never unlocks the paid units by itself. */
             paid: base.paid === true,
@@ -166,6 +182,37 @@ const CLOUD = (() => {
         async saveProgress(state) {
             const data = await request('/api/progress', { method: 'PUT', body: { state } });
             return data;
+        },
+
+        /* EDU mode. Joining a class is a student action; the other three
+           are for a teacher or the owner. */
+        async joinClass(code) {
+            return request('/api/edu/join', { method: 'POST', body: { code } });
+        },
+
+        async teacherOverview(teacherId) {
+            const query = teacherId ? '?teacherId=' + encodeURIComponent(teacherId) : '';
+            return request('/api/teacher/overview' + query);
+        },
+
+        async teacherUnlock(studentId, lessonId, locked) {
+            return request('/api/teacher/unlock', {
+                method: 'POST',
+                body: { studentId, lessonId, locked: locked === true },
+            });
+        },
+
+        async teacherCode() {
+            return request('/api/teacher/code', { method: 'POST' });
+        },
+
+        /* Owner-only: learner, student or teacher, with the teacher a
+           student belongs to. */
+        async adminSetRole(userId, role, teacherId) {
+            return request('/api/admin/role', {
+                method: 'POST',
+                body: { userId, role, teacherId: teacherId || null },
+            });
         },
 
         /* Used after a social sign-in or a password reset hands the page

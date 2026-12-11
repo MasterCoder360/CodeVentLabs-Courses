@@ -66,6 +66,14 @@ export function ensureSchema(env) {
             ]);
 
             await addColumn(env, 'ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0');
+            /* EDU mode: what an account is, which teacher a student
+               belongs to, and the code a teacher hands out. */
+            await addColumn(env, "ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'learner'");
+            await addColumn(env, 'ALTER TABLE users ADD COLUMN teacher_id TEXT');
+            await addColumn(env, 'ALTER TABLE users ADD COLUMN class_code TEXT');
+            await env.DB.prepare(
+                'CREATE UNIQUE INDEX IF NOT EXISTS users_class_code ON users (class_code) WHERE class_code IS NOT NULL'
+            ).run();
         })().catch(err => {
             schemaPromise = null;          // let the next request retry
             throw err;

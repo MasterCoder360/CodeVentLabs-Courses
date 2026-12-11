@@ -18,7 +18,7 @@
 import { reply, fail, readJson } from './http.js';
 import { safeEqual } from './crypto.js';
 import { currentSession } from './session.js';
-import { sanitizeState, saveProgress } from './progress.js';
+import { loadProgress, saveProgress } from './progress.js';
 
 /* The addresses allowed into the admin page. ADMIN_EMAILS can hold a
    comma, space or semicolon separated list; the owner's address is the
@@ -48,13 +48,20 @@ export async function handleAdminOverview(request, env) {
     const rows = await env.DB.prepare(
         `SELECT u.id AS id, u.name AS name, u.email AS email,
                 u.created_at AS created_at, u.email_verified AS email_verified,
+                u.role AS role, u.teacher_id AS teacher_id, u.class_code AS class_code,
+                t.name AS teacher_name,
                 p.data AS progress, p.updated_at AS updated_at
-           FROM users u LEFT JOIN progress p ON p.user_id = u.id
+           FROM users u
+           LEFT JOIN users t ON t.id = u.teacher_id
+           LEFT JOIN progress p ON p.user_id = u.id
           ORDER BY u.created_at DESC`
     ).all();
 
     const weekAgo = Date.now() - 7 * 86400000;
-    const totals = { accounts: 0, verified: 0, learners: 0, paid: 0, lessons: 0, xp: 0, gems: 0, hearts: 0, newThisWeek: 0 };
+    const totals = {
+        accounts: 0, verified: 0, learners: 0, paid: 0, lessons: 0,
+        xp: 0, gems: 0, hearts: 0, newThisWeek: 0, teachers: 0, students: 0,
+    };
     const users = [];
 
     for (const row of rows.results || []) {
@@ -77,6 +84,8 @@ export async function handleAdminOverview(request, env) {
         }
 
         totals.accounts++;
+        if (row.role === 'teacher') totals.teachers++;
+        if (row.role === 'student') totals.students++;
         if (row.email_verified) totals.verified++;
         if (row.created_at >= weekAgo) totals.newThisWeek++;
         if (lessons) totals.learners++;
@@ -92,6 +101,10 @@ export async function handleAdminOverview(request, env) {
             email: row.email,
             createdAt: row.created_at,
             emailVerified: !!row.email_verified,
+            role: row.role || 'learner',
+            teacherId: row.teacher_id || null,
+            teacherName: row.teacher_name || null,
+            classCode: row.role === 'teacher' ? (row.class_code || null) : null,
             xp,
             streak,
             gems,
@@ -104,11 +117,17 @@ export async function handleAdminOverview(request, env) {
         });
     }
 
+    /* Teachers, for the "student of…" picker on each row. */
+    const teachers = users
+        .filter(user => user.role === 'teacher')
+        .map(user => ({ id: user.id, name: user.name, email: user.email, classCode: user.classCode }));
+
     return reply(request, {
         ok: true,
         admin: session.user.email,
         generatedAt: Date.now(),
         totals,
+        teachers,
         users,
     });
 }
@@ -145,13 +164,9 @@ export async function handleAdminGrant(request, env) {
         .bind(userId).first();
     if (!account) return fail(request, 404, 'That account does not exist.');
 
-    const row = await env.DB.prepare('SELECT data FROM progress WHERE user_id = ?')
-        .bind(userId).first();
-    let current = {};
-    if (row && row.data) {
-        try { current = JSON.parse(row.data) || {}; } catch { current = {}; }
-    }
-    const state = sanitizeState(current);
+    /* Read the stored document whole: paid access and a teacher's early
+       unlocks belong to the server and must survive a hearts or gem gift. */
+    const state = await loadProgress(env, userId);
 
     const refill = value.refill === true;
     state.hearts = refill
