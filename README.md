@@ -10,8 +10,9 @@ Duolingo-style course map for CodeVent Labs (CosmosPark). Static site, deployabl
 - `cloud.js` — client for the accounts API (session token, sign up / sign in, progress sync)
 - `account.html`, `account.js`, `account.css` — accounts page
 - `admin.html`, `admin.js`, `admin.css` — owner-only dashboard (accounts and course progress)
+- `live.html`, `live.js`, `live.css` — the student's side of a Live Quiz
 - `style.css` — CodeVent Labs design language + Duolingo palette
-- `cloud/` — the accounts & progress API (Cloudflare Worker + D1): `worker.js`, `deploy.json`, `schema.sql`, `test-api.mjs`, and `lib/` (`http`, `db`, `crypto`, `session`, `validate`, `mail`, `auth`, `tokens`, `oauth`, `admin`, `progress`)
+- `cloud/` — the accounts & progress API (Cloudflare Worker + D1): `worker.js`, `deploy.json`, `schema.sql`, `test-api.mjs`, and `lib/` (`http`, `db`, `crypto`, `session`, `validate`, `mail`, `auth`, `tokens`, `oauth`, `admin`, `progress`, `edu`, `live`)
 - `CNAME` — points to `courses.labs.cosmospark.org`
 
 ## Accounts & cloud progress
@@ -80,6 +81,27 @@ Three roles sit on top of the normal accounts, and the owner sets them in `admin
 - The course page reads `unlocked` and opens those nodes early; the rest keep the normal order.
 - API: `POST /api/edu/join`, `GET /api/teacher/overview`, `POST /api/teacher/unlock`, `POST /api/teacher/code`, `POST /api/admin/role`.
 - `cloud/test-edu.mjs` checks the whole flow against a local `wrangler dev` (owner, teacher, student, forged save, unlock, demotion).
+
+### Several classes and a class leaderboard
+A teacher account can hold up to 20 classes. Each one has its own name, join code, students and leaderboard.
+
+- `teacher.html` has a class picker and a **NEW CLASS** button. The first class takes over the old single class code, so students who joined before keep working.
+- **NEW CODE** changes the code of the class that is picked.
+- With two or more classes, each student card has a class picker: the student moves to that class.
+- **Class leaderboard** ranks the students of the picked class by XP, then by lessons finished; it shows accuracy too.
+- API: `GET /api/teacher/classes`, `POST /api/teacher/classes`, `POST /api/teacher/classes/rename`, `POST /api/teacher/classes/move`, `GET /api/teacher/leaderboard?classId=…`.
+
+### Live Quiz
+A Kahoot-style class game. The teacher starts it from `teacher.html`; students open `live.html`, type the code and their name, and answer on their own device.
+
+- **Ready-made quiz:** pick a unit (Units 1–6). The game takes every multiple-choice question of that unit's lessons.
+- **Your own quiz:** write questions in the page, mark the right answer, then start.
+- A correct answer gives 500 points plus up to 500 speed points. A wrong or late answer gives none.
+- The host controls the pace: **START GAME**, **SHOW ANSWER**, **NEXT QUESTION**, **PLAY AGAIN**, **END**.
+- Students poll the game once a second, so no extra service is needed; all state is in D1.
+- API: `POST /api/live/create`, `GET /api/live/host`, `POST /api/live/control`, `POST /api/live/join`, `GET /api/live/state`, `POST /api/live/answer`.
+- `cloud/test-classes-live.mjs` checks classes, the leaderboard and a whole live game against a local `wrangler dev`:
+  `node cloud/test-classes-live.mjs` with `API=http://127.0.0.1:8787`.
 
 ## Deploy (GitHub Pages)
 1. Settings → Pages → Source: `Deploy from a branch` → `main` / `(root)`.

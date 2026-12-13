@@ -34,6 +34,21 @@
      POST /api/teacher/unlock    open or close one lesson early
      POST /api/teacher/code      a fresh class code
 
+   Classes and Live Quiz (lib/edu.js, lib/live.js):
+
+     GET  /api/teacher/classes         a teacher's classes and codes
+     POST /api/teacher/classes         make one more class
+     POST /api/teacher/classes/rename  set a class name
+     POST /api/teacher/classes/move    move a student to another class
+     GET  /api/teacher/leaderboard     one class, ranked by XP
+
+     POST /api/live/create             host a quiz, get a game code
+     GET  /api/live/host               the host's view
+     POST /api/live/control            start, reveal, next, end
+     POST /api/live/join               a student joins with the code
+     GET  /api/live/state              a player's view
+     POST /api/live/answer             send one answer
+
    Storage is a D1 database (binding: DB). This file only routes;
    lib/http.js has the shared HTTP helpers, lib/db.js the schema,
    lib/crypto.js + lib/session.js + lib/validate.js the primitives,
@@ -50,13 +65,19 @@ import { sanitizeState, loadProgress, saveProgress } from './lib/progress.js';
 import {
     applyEdu, handleJoinClass, handleTeacherOverview,
     handleTeacherUnlock, handleTeacherCode, handleAdminRole, isEdu,
+    handleTeacherClasses, handleClassCreate, handleClassRename,
+    handleClassMove, handleClassLeaderboard,
 } from './lib/edu.js';
+import {
+    handleLiveCreate, handleLiveHost, handleLiveControl,
+    handleLiveJoin, handleLiveState, handleLiveAnswer,
+} from './lib/live.js';
 import { handleVerify, handleVerifyResend, handleForgot, handleReset } from './lib/tokens.js';
 import { handleOauthStart, handleOauthCallback, providerStatus } from './lib/oauth.js';
 import { handleAdminOverview, handleAdminGrant, handleAdminUsers, handleAdminPrune } from './lib/admin.js';
 import { mailConfigured, siteUrl } from './lib/mail.js';
 
-const VERSION = '5';
+const VERSION = '6';
 
 async function handleSaveProgress(request, env) {
     const session = await currentSession(request, env);
@@ -130,6 +151,18 @@ export default {
             if (url.pathname === '/api/teacher/overview' && request.method === 'GET') return await handleTeacherOverview(request, env);
             if (url.pathname === '/api/teacher/unlock' && post) return await handleTeacherUnlock(request, env);
             if (url.pathname === '/api/teacher/code' && post) return await handleTeacherCode(request, env);
+            if (url.pathname === '/api/teacher/classes' && request.method === 'GET') return await handleTeacherClasses(request, env);
+            if (url.pathname === '/api/teacher/classes' && post) return await handleClassCreate(request, env);
+            if (url.pathname === '/api/teacher/classes/rename' && post) return await handleClassRename(request, env);
+            if (url.pathname === '/api/teacher/classes/move' && post) return await handleClassMove(request, env);
+            if (url.pathname === '/api/teacher/leaderboard' && request.method === 'GET') return await handleClassLeaderboard(request, env);
+
+            if (url.pathname === '/api/live/create' && post) return await handleLiveCreate(request, env);
+            if (url.pathname === '/api/live/host' && request.method === 'GET') return await handleLiveHost(request, env);
+            if (url.pathname === '/api/live/control' && post) return await handleLiveControl(request, env);
+            if (url.pathname === '/api/live/join' && post) return await handleLiveJoin(request, env);
+            if (url.pathname === '/api/live/state' && request.method === 'GET') return await handleLiveState(request, env);
+            if (url.pathname === '/api/live/answer' && post) return await handleLiveAnswer(request, env);
 
             if (url.pathname === '/api/admin/overview' && request.method === 'GET') return await handleAdminOverview(request, env);
             if (url.pathname === '/api/admin/grant' && post) return await handleAdminGrant(request, env);

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Quiz | CodeVent Labs</title>
+    <meta name="description" content="Join your CodeVent Labs class Live Quiz with the code your teacher gives you.">
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="icon" href="favicon.ico" sizes="any">
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="live.css">
+</head>
+<body class="courses-page live-page">
+
+    <nav class="navbar" id="navbar">
+        <div class="navbar-inner">
+            <div class="nav-left">
+                <a href="https://labs.cosmospark.org" class="nav-link">Home</a>
+                <a href="index.html" class="nav-link">Courses</a>
+                <a href="install.html" class="nav-link">Install</a>
+            </div>
+            <div class="logo">
+                <img src="navlogo.png" alt="CodeVent Labs" class="logo-default" id="logoDefault">
+                <img src="navlogo2.png" alt="CodeVent Labs" class="logo-scrolled" id="logoScrolled">
+            </div>
+            <div class="nav-right">
+                <a href="account.html" class="icon-btn" aria-label="Account" title="Account">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                        <circle cx="12" cy="7" r="4"></circle>
+                    </svg>
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="live-wrap">
+
+        <section class="live-panel" id="liveJoinCard">
+            <h1 class="live-heading">Live Quiz</h1>
+            <p class="live-lede">Type the quiz code from your teacher. Then pick the answer you think is right — the faster you are, the more points you get.</p>
+
+            <form class="join-form" id="liveJoinForm">
+                <label class="join-field">
+                    <span>QUIZ CODE</span>
+                    <input id="joinCode" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC123">
+                </label>
+                <label class="join-field">
+                    <span>YOUR NAME</span>
+                    <input id="joinName" maxlength="24" autocomplete="off" placeholder="Your name">
+                </label>
+                <button type="submit" class="live-btn live-btn-primary" id="joinBtn">JOIN</button>
+            </form>
+
+            <p class="live-error" id="joinError" role="alert" hidden></p>
+        </section>
+
+        <section class="live-panel play-panel" id="livePlay" hidden>
+            <header class="play-head">
+                <div>
+                    <p class="play-title" id="playTitle">Live quiz</p>
+                    <p class="play-progress" id="playProgress"></p>
+                </div>
+                <div class="play-me">
+                    <span class="play-name" id="playName"></span>
+                    <span class="play-score" id="playScore">0</span>
+                    <span class="play-rank" id="playRank"></span>
+                </div>
+            </header>
+
+            <p class="play-status" id="playStatus">Waiting for your teacher to start…</p>
+
+            <div class="play-question" id="playQuestion" hidden>
+                <h2 class="question-text" id="questionText"></h2>
+                <ul class="answer-grid" id="answerGrid"></ul>
+                <div class="answer-timer"><span id="answerTimerBar"></span></div>
+                <p class="answer-timer-text" id="answerTimerText"></p>
+            </div>
+
+            <p class="play-feedback" id="playFeedback" hidden></p>
+
+            <div class="play-board" id="playBoardWrap" hidden>
+                <h3>Leaderboard</h3>
+                <ol class="board" id="playBoard"></ol>
+            </div>
+
+            <div class="play-actions">
+                <button type="button" class="live-btn" id="leaveBtn">JOIN ANOTHER QUIZ</button>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <p>CodeVent Labs · <a href="https://labs.cosmospark.org">labs.cosmospark.org</a> · <a href="index.html">Courses</a></p>
+    </footer>
+
+    <script src="cloud.js?v=5"></script>
+    <script src="live.js"></script>
+</body>
+</html>

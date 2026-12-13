@@ -71,9 +71,61 @@ export function ensureSchema(env) {
             await addColumn(env, "ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'learner'");
             await addColumn(env, 'ALTER TABLE users ADD COLUMN teacher_id TEXT');
             await addColumn(env, 'ALTER TABLE users ADD COLUMN class_code TEXT');
+            await addColumn(env, 'ALTER TABLE users ADD COLUMN class_id TEXT');
             await env.DB.prepare(
                 'CREATE UNIQUE INDEX IF NOT EXISTS users_class_code ON users (class_code) WHERE class_code IS NOT NULL'
             ).run();
+
+            /* A teacher can have several classes, each with its own code,
+               name and leaderboard. A student belongs to one of them. */
+            await env.DB.batch([
+                env.DB.prepare(`CREATE TABLE IF NOT EXISTS classes (
+                    id TEXT PRIMARY KEY,
+                    teacher_id TEXT NOT NULL,
+                    name TEXT NOT NULL,
+                    code TEXT NOT NULL UNIQUE,
+                    created_at INTEGER NOT NULL
+                )`),
+                env.DB.prepare('CREATE INDEX IF NOT EXISTS classes_teacher ON classes (teacher_id)'),
+
+                /* Live Quiz: a host game, its players and their answers.
+                   questions holds the JSON question list the host sent. */
+                env.DB.prepare(`CREATE TABLE IF NOT EXISTS live_games (
+                    id TEXT PRIMARY KEY,
+                    code TEXT NOT NULL UNIQUE,
+                    teacher_id TEXT NOT NULL,
+                    class_id TEXT,
+                    title TEXT NOT NULL,
+                    questions TEXT NOT NULL,
+                    phase TEXT NOT NULL DEFAULT 'lobby',
+                    q_index INTEGER NOT NULL DEFAULT 0,
+                    q_started INTEGER NOT NULL DEFAULT 0,
+                    q_deadline INTEGER NOT NULL DEFAULT 0,
+                    created_at INTEGER NOT NULL,
+                    updated_at INTEGER NOT NULL
+                )`),
+                env.DB.prepare(`CREATE TABLE IF NOT EXISTS live_players (
+                    game_id TEXT NOT NULL,
+                    player_id TEXT NOT NULL,
+                    user_id TEXT,
+                    name TEXT NOT NULL,
+                    score INTEGER NOT NULL DEFAULT 0,
+                    joined_at INTEGER NOT NULL,
+                    last_seen INTEGER NOT NULL,
+                    PRIMARY KEY (game_id, player_id)
+                )`),
+                env.DB.prepare(`CREATE TABLE IF NOT EXISTS live_answers (
+                    game_id TEXT NOT NULL,
+                    q_index INTEGER NOT NULL,
+                    player_id TEXT NOT NULL,
+                    choice INTEGER NOT NULL,
+                    correct INTEGER NOT NULL DEFAULT 0,
+                    points INTEGER NOT NULL DEFAULT 0,
+                    ms INTEGER NOT NULL DEFAULT 0,
+                    created_at INTEGER NOT NULL,
+                    PRIMARY KEY (game_id, q_index, player_id)
+                )`),
+            ]);
         })().catch(err => {
             schemaPromise = null;          // let the next request retry
             throw err;

@@ -31,6 +31,7 @@ import { reply, fail, readJson } from './http.js';
 import { currentSession } from './session.js';
 import { loadProgress, saveProgress } from './progress.js';
 import { isAdminEmail } from './admin.js';
+import { randomToken } from './crypto.js';
 
 export const ROLES = ['learner', 'student', 'teacher'];
 
@@ -79,11 +80,94 @@ async function newClassCode(env) {
         for (const byte of crypto.getRandomValues(new Uint8Array(CODE_LENGTH))) {
             code += CODE_ALPHABET[byte % CODE_ALPHABET.length];
         }
-        const taken = await env.DB.prepare('SELECT id FROM users WHERE class_code = ?')
-            .bind(code).first();
+        /* A code lives in classes (and, for older databases, also in
+           users.class_code), so both places must be free. */
+        const taken = await env.DB.prepare(
+            'SELECT id FROM users WHERE class_code = ? UNION SELECT id FROM classes WHERE code = ?'
+        ).bind(code, code).first();
         if (!taken) return code;
     }
     throw new Error('Could not make a free class code');
+}
+
+/* ---------- Classes ---------- */
+const MAX_CLASS_NAME = 40;
+const MAX_CLASSES = 20;
+
+function cleanClassName(value) {
+    return String(value || '').replace(/\s+/g, ' ').trim().slice(0, MAX_CLASS_NAME);
+}
+
+function publicClass(row, students) {
+    return {
+        id: row.id,
+        name: row.name,
+        code: row.code,
+        teacherId: row.teacher_id,
+        createdAt: row.created_at,
+        students: students === undefined ? undefined : students,
+    };
+}
+
+/* Every teacher has at least one class. The first one takes over the old
+   single class_code, so students who joined before this change keep
+   working without doing anything. */
+async function ensureClass(env, user, teacherId) {
+    const owner = teacherId || user.id;
+    const existing = await env.DB.prepare(
+        'SELECT * FROM classes WHERE teacher_id = ? ORDER BY created_at'
+    ).bind(owner).first();
+    if (existing) {
+        /* Students who joined before classes existed have no class_id yet.
+           They belong to the teacher's first class. */
+        await env.DB.prepare(
+            'UPDATE users SET class_id = ? WHERE teacher_id = ? AND class_id IS NULL'
+        ).bind(existing.id, owner).run();
+        return existing;
+    }
+
+    let code = user.class_code || user.classCode || null;
+    if (!code) {
+        code = await newClassCode(env);
+        await env.DB.prepare('UPDATE users SET class_code = ? WHERE id = ?')
+            .bind(code, owner).run();
+    }
+    const id = 'cl_' + randomToken(9);
+    await env.DB.prepare(
+        'INSERT INTO classes (id, teacher_id, name, code, created_at) VALUES (?, ?, ?, ?, ?)'
+    ).bind(id, owner, 'My class', code, Date.now()).run();
+    await env.DB.prepare(
+        'UPDATE users SET class_id = ? WHERE teacher_id = ? AND class_id IS NULL'
+    ).bind(id, owner).run();
+    return env.DB.prepare('SELECT * FROM classes WHERE id = ?').bind(id).first();
+}
+
+export async function ensureTeacherClasses(env, user) {
+    const rows = await env.DB.prepare(
+        'SELECT * FROM classes WHERE teacher_id = ? ORDER BY created_at'
+    ).bind(user.id).all();
+    if ((rows.results || []).length) return rows.results;
+    await ensureClass(env, user);
+    return (await env.DB.prepare(
+        'SELECT * FROM classes WHERE teacher_id = ? ORDER BY created_at'
+    ).bind(user.id).all()).results || [];
+}
+
+async function classesFor(env, user) {
+    const list = await ensureTeacherClasses(env, user);
+    const counts = await env.DB.prepare(
+        'SELECT class_id, COUNT(*) AS total FROM users WHERE class_id IS NOT NULL GROUP BY class_id'
+    ).all();
+    const total = {};
+    for (const row of counts.results || []) total[row.class_id] = row.total;
+    return list.map(row => publicClass(row, total[row.id] || 0));
+}
+
+async function teacherClassesRow(env, teacherId, classId) {
+    const rows = await ensureTeacherClasses(env, { id: teacherId });
+    if (!rows.length) return null;
+    if (!classId) return rows[0];
+    return rows.find(row => row.id === classId) || null;
 }
 
 export async function teacherNameFor(env, teacherId) {
@@ -106,6 +190,7 @@ export async function roleInfo(env, user) {
         teacherId,
         teacherName: role === 'student' ? await teacherNameFor(env, teacherId) : null,
         classCode: role === 'teacher' ? classCode : null,
+        classId: user.class_id || user.classId || null,
     };
 }
 
@@ -147,14 +232,18 @@ export async function handleJoinClass(request, env) {
     }
 
     const teacher = await env.DB.prepare(
-        `SELECT id, name, class_code FROM users WHERE class_code = ? AND role = 'teacher'`
+        `SELECT c.id AS class_id, c.name AS class_name, c.code AS code,
+                c.teacher_id AS teacher_id, t.name AS teacher_name
+           FROM classes c JOIN users t ON t.id = c.teacher_id
+          WHERE c.code = ? AND t.role = 'teacher'`
     ).bind(code).first();
     if (!teacher) {
         return fail(request, 404, 'No class uses that code. Check it and try again.', 'code');
     }
 
-    await env.DB.prepare(`UPDATE users SET role = 'student', teacher_id = ? WHERE id = ?`)
-        .bind(teacher.id, user.id).run();
+    await env.DB.prepare(
+        `UPDATE users SET role = 'student', teacher_id = ?, class_id = ? WHERE id = ?`
+    ).bind(teacher.teacher_id, teacher.class_id, user.id).run();
     /* Joining a class means the free access starts now, so store it. */
     const state = applyEdu(await loadProgress(env, user.id), { role: 'student' });
     await saveProgress(env, user.id, state);
@@ -163,9 +252,11 @@ export async function handleJoinClass(request, env) {
         ok: true,
         role: 'student',
         edu: true,
-        teacherId: teacher.id,
-        teacherName: teacher.name,
-        classCode: teacher.class_code,
+        teacherId: teacher.teacher_id,
+        teacherName: teacher.teacher_name,
+        classId: teacher.class_id,
+        className: teacher.class_name,
+        classCode: teacher.code,
         state,
     });
 }
@@ -180,10 +271,13 @@ export async function handleTeacherOverview(request, env) {
 
     const url = new URL(request.url);
     const wanted = admin ? (url.searchParams.get('teacherId') || '') : '';
+    const classId = url.searchParams.get('classId') || '';
+    const classes = isTeacherRole(user) ? await classesFor(env, user) : [];
+    const chosen = classId ? classes.find(row => row.id === classId) || null : classes[0] || null;
 
     const rows = await env.DB.prepare(
         `SELECT u.id AS id, u.name AS name, u.email AS email, u.role AS role,
-                u.teacher_id AS teacher_id, u.created_at AS created_at,
+                u.teacher_id AS teacher_id, u.class_id AS class_id, u.created_at AS created_at,
                 t.name AS teacher_name, t.class_code AS class_code,
                 p.data AS progress, p.updated_at AS updated_at
            FROM users u
@@ -197,6 +291,7 @@ export async function handleTeacherOverview(request, env) {
     for (const row of rows.results || []) {
         if (teacherOnly && row.teacher_id !== user.id) continue;
         if (wanted && row.teacher_id !== wanted) continue;
+        if (chosen && row.class_id !== chosen.id) continue;
         let state = null;
         if (row.progress) {
             try { state = JSON.parse(row.progress); } catch { state = null; }
@@ -215,6 +310,7 @@ export async function handleTeacherOverview(request, env) {
             teacherId: row.teacher_id || null,
             teacherName: row.teacher_name || null,
             classCode: row.class_code || null,
+            classId: row.class_id || null,
             createdAt: row.created_at,
             xp: Math.max(0, Math.floor(Number(state.xp) || 0)),
             streak: Math.max(0, Math.floor(Number(state.streak) || 0)),
@@ -232,7 +328,10 @@ export async function handleTeacherOverview(request, env) {
         ok: true,
         teacher: { id: user.id, name: user.name, email: user.email },
         admin,
-        classCode: isTeacherRole(user) ? (user.classCode || user.class_code || null) : null,
+        classCode: chosen ? chosen.code : (user.classCode || user.class_code || null),
+        classId: chosen ? chosen.id : null,
+        className: chosen ? chosen.name : null,
+        classes,
         students,
     });
 }
@@ -287,10 +386,155 @@ export async function handleTeacherCode(request, env) {
         return fail(request, 403, 'Only a teacher account has a class code.');
     }
 
+    const body = await readJson(request);
+    const value = body.value || {};
+    const row = await teacherClassesRow(env, who.user.id, String(value.classId || ''));
+    if (!row) return fail(request, 404, 'That class does not exist.');
+
     const code = await newClassCode(env);
-    await env.DB.prepare('UPDATE users SET class_code = ? WHERE id = ?')
-        .bind(code, who.user.id).run();
-    return reply(request, { ok: true, classCode: code });
+    await env.DB.prepare('UPDATE classes SET code = ? WHERE id = ?')
+        .bind(code, row.id).run();
+    const first = await env.DB.prepare(
+        'SELECT id FROM classes WHERE teacher_id = ? ORDER BY created_at'
+    ).bind(who.user.id).first();
+    if (first && first.id === row.id) {
+        await env.DB.prepare('UPDATE users SET class_code = ? WHERE id = ?')
+            .bind(code, who.user.id).run();
+    }
+    return reply(request, { ok: true, classId: row.id, classCode: code });
+}
+
+/* ---------- The teacher's classes ---------- */
+export async function handleTeacherClasses(request, env) {
+    const who = await signedInTeacher(request, env);
+    if (who.error) return who.error;
+    const admin = isAdminEmail(env, who.user.email);
+    const list = isTeacherRole(who.user) ? await classesFor(env, who.user) : [];
+    return reply(request, { ok: true, admin, classes: list });
+}
+
+export async function handleClassCreate(request, env) {
+    const who = await signedInTeacher(request, env);
+    if (who.error) return who.error;
+    if (!isTeacherRole(who.user)) {
+        return fail(request, 403, 'Only a teacher account has classes.');
+    }
+
+    const body = await readJson(request);
+    if (body.tooLarge) return fail(request, 413, 'That request is too large.');
+    if (body.invalid) return fail(request, 400, 'We couldn’t read that request.');
+
+    const name = cleanClassName(body.value && body.value.name);
+    if (!name) return fail(request, 400, 'Give the class a name.', 'name');
+
+    const count = await env.DB.prepare(
+        'SELECT COUNT(*) AS total FROM classes WHERE teacher_id = ?'
+    ).bind(who.user.id).first();
+    if ((count && count.total) >= MAX_CLASSES) {
+        return fail(request, 400, 'You have the most classes an account can hold.');
+    }
+
+    const code = await newClassCode(env);
+    const id = 'cl_' + randomToken(9);
+    await env.DB.prepare(
+        'INSERT INTO classes (id, teacher_id, name, code, created_at) VALUES (?, ?, ?, ?, ?)'
+    ).bind(id, who.user.id, name, code, Date.now()).run();
+
+    const row = await env.DB.prepare('SELECT * FROM classes WHERE id = ?').bind(id).first();
+    return reply(request, { ok: true, class: publicClass(row, 0) });
+}
+
+export async function handleClassRename(request, env) {
+    const who = await signedInTeacher(request, env);
+    if (who.error) return who.error;
+
+    const body = await readJson(request);
+    const value = body.value || {};
+    const name = cleanClassName(value.name);
+    if (!name) return fail(request, 400, 'Give the class a name.', 'name');
+
+    const row = await teacherClassesRow(env, who.user.id, String(value.classId || ''));
+    if (!row) return fail(request, 404, 'That class does not exist.');
+
+    await env.DB.prepare('UPDATE classes SET name = ? WHERE id = ?')
+        .bind(name, row.id).run();
+    return reply(request, { ok: true, class: publicClass(Object.assign({}, row, { name })) });
+}
+
+/* Move one student into another class of the same teacher. */
+export async function handleClassMove(request, env) {
+    const who = await signedInTeacher(request, env);
+    if (who.error) return who.error;
+
+    const body = await readJson(request);
+    const value = body.value || {};
+    const studentId = String(value.studentId || '').trim();
+    const row = await teacherClassesRow(env, who.user.id, String(value.classId || ''));
+    if (!row) return fail(request, 404, 'That class does not exist.');
+    if (!studentId) return fail(request, 400, 'Which student?');
+
+    const student = await env.DB.prepare(
+        'SELECT id, role, teacher_id FROM users WHERE id = ?'
+    ).bind(studentId).first();
+    if (!student || student.role !== 'student') {
+        return fail(request, 404, 'That student does not exist.');
+    }
+    if (student.teacher_id !== who.user.id) {
+        return fail(request, 403, 'That student belongs to another teacher.');
+    }
+
+    await env.DB.prepare('UPDATE users SET class_id = ? WHERE id = ?')
+        .bind(row.id, studentId).run();
+    return reply(request, { ok: true, studentId, classId: row.id });
+}
+
+/* ---------- A class leaderboard ---------- */
+export async function handleClassLeaderboard(request, env) {
+    const who = await signedInTeacher(request, env);
+    if (who.error) return who.error;
+
+    const url = new URL(request.url);
+    const row = await teacherClassesRow(env, who.user.id, url.searchParams.get('classId') || '');
+    if (!row) return reply(request, { ok: true, leaderboard: [], className: null });
+
+    const rows = await env.DB.prepare(
+        `SELECT u.id AS id, u.name AS name, p.data AS progress
+           FROM users u LEFT JOIN progress p ON p.user_id = u.id
+          WHERE u.role = 'student' AND u.class_id = ?`
+    ).bind(row.id).all();
+
+    const board = [];
+    for (const student of rows.results || []) {
+        let state = {};
+        if (student.progress) {
+            try { state = JSON.parse(student.progress) || {}; } catch { state = {}; }
+        }
+        const scores = (state.scores && typeof state.scores === 'object') ? state.scores : {};
+        const ids = Object.keys(scores);
+        const accuracy = ids.length
+            ? Math.round(ids.reduce((sum, id) => sum + (Number(scores[id] && scores[id].acc) || 0), 0) / ids.length)
+            : null;
+        const completed = Array.isArray((state.completed || {}).python) ? state.completed.python : [];
+        board.push({
+            id: student.id,
+            name: student.name,
+            xp: Math.max(0, Math.floor(Number(state.xp) || 0)),
+            lessons: completed.length,
+            accuracy,
+            streak: Math.max(0, Math.floor(Number(state.streak) || 0)),
+        });
+    }
+
+    board.sort((a, b) => b.xp - a.xp || b.lessons - a.lessons || a.name.localeCompare(b.name));
+    board.forEach((entry, index) => { entry.rank = index + 1; });
+
+    return reply(request, {
+        ok: true,
+        className: row.name,
+        classCode: row.code,
+        classId: row.id,
+        leaderboard: board,
+    });
 }
 
 /* ---------- The owner sets a role ---------- */
@@ -342,9 +586,31 @@ export async function handleAdminRole(request, env) {
         classCode = null;
     }
 
+    let classId = account.class_id || null;
+    if (role === 'student') {
+        classId = null;
+        if (teacherId) {
+            const first = await env.DB.prepare(
+                'SELECT id FROM classes WHERE teacher_id = ? ORDER BY created_at'
+            ).bind(teacherId).first();
+            classId = first ? first.id : null;
+        }
+    } else if (role === 'teacher') {
+        classId = account.class_id || null;
+        if (!classId) {
+            await ensureClass(env, account);
+            const first = await env.DB.prepare(
+                'SELECT id FROM classes WHERE teacher_id = ? ORDER BY created_at'
+            ).bind(userId).first();
+            classId = first ? first.id : null;
+        }
+    } else {
+        classId = null;
+    }
+
     await env.DB.prepare(
-        `UPDATE users SET role = ?, teacher_id = ?, class_code = ? WHERE id = ?`
-    ).bind(role, teacherId, classCode, userId).run();
+        `UPDATE users SET role = ?, teacher_id = ?, class_code = ?, class_id = ? WHERE id = ?`
+    ).bind(role, teacherId, classCode, classId, userId).run();
 
     /* A student starts with free access at once; a former student keeps
        the lessons they passed but loses the free pass and the early

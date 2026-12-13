@@ -190,9 +190,42 @@ const CLOUD = (() => {
             return request('/api/edu/join', { method: 'POST', body: { code } });
         },
 
-        async teacherOverview(teacherId) {
-            const query = teacherId ? '?teacherId=' + encodeURIComponent(teacherId) : '';
+        async teacherOverview(options) {
+            const opts = options || {};
+            const params = new URLSearchParams();
+            if (opts.teacherId) params.set('teacherId', opts.teacherId);
+            if (opts.classId) params.set('classId', opts.classId);
+            const query = params.toString() ? '?' + params.toString() : '';
             return request('/api/teacher/overview' + query);
+        },
+
+        /* Several classes per teacher, each with its own code and
+           leaderboard. */
+        async teacherClasses() {
+            return request('/api/teacher/classes');
+        },
+
+        async createClass(name) {
+            return request('/api/teacher/classes', { method: 'POST', body: { name } });
+        },
+
+        async renameClass(classId, name) {
+            return request('/api/teacher/classes/rename', {
+                method: 'POST',
+                body: { classId, name },
+            });
+        },
+
+        async moveStudent(studentId, classId) {
+            return request('/api/teacher/classes/move', {
+                method: 'POST',
+                body: { studentId, classId },
+            });
+        },
+
+        async classLeaderboard(classId) {
+            const query = classId ? '?classId=' + encodeURIComponent(classId) : '';
+            return request('/api/teacher/leaderboard' + query);
         },
 
         async teacherUnlock(studentId, lessonId, locked) {
@@ -202,8 +235,43 @@ const CLOUD = (() => {
             });
         },
 
-        async teacherCode() {
-            return request('/api/teacher/code', { method: 'POST' });
+        async teacherCode(classId) {
+            return request('/api/teacher/code', {
+                method: 'POST',
+                body: classId ? { classId } : {},
+            });
+        },
+
+        /* ---------- Live Quiz ---------- */
+        async liveCreate(payload) {
+            return request('/api/live/create', { method: 'POST', body: payload });
+        },
+
+        async liveHost(gameId) {
+            return request('/api/live/host?gameId=' + encodeURIComponent(gameId));
+        },
+
+        async liveControl(gameId, action) {
+            return request('/api/live/control', {
+                method: 'POST',
+                body: { gameId, action },
+            });
+        },
+
+        async liveJoin(code, name) {
+            return request('/api/live/join', { method: 'POST', body: { code, name } });
+        },
+
+        async liveState(gameId, playerId) {
+            return request('/api/live/state?gameId=' + encodeURIComponent(gameId)
+                + '&playerId=' + encodeURIComponent(playerId));
+        },
+
+        async liveAnswer(gameId, playerId, qIndex, choice) {
+            return request('/api/live/answer', {
+                method: 'POST',
+                body: { gameId, playerId, qIndex, choice },
+            });
         },
 
         /* Owner-only: learner, student or teacher, with the teacher a

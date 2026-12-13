@@ -1,10 +1,11 @@
 /* ============================================================
    CodeVent Labs — teacher dashboard (teacher.html)
 
-   A teacher account sees its class code, its students, and the
-   lessons it has opened early for each one. The Worker has the final
-   say: it answers 401 when nobody is signed in, 403 for a learner or
-   student account, and 200 only for a teacher (or the site owner).
+   A teacher account sees its classes (each with its own code and
+   leaderboard), its students, the lessons it has opened early, and can
+   run a Live Quiz for the class. The Worker has the final say: it
+   answers 401 when nobody is signed in, 403 for a learner or student
+   account, and 200 only for a teacher (or the site owner).
    ============================================================ */
 
 const loadingEl = document.getElementById('teacherLoading');
@@ -23,29 +24,98 @@ const deniedTitle = document.getElementById('deniedTitle');
 const deniedText = document.getElementById('deniedText');
 const deniedAction = document.getElementById('deniedAction');
 
+const classSelect = document.getElementById('classSelect');
+const classNewBtn = document.getElementById('classNewBtn');
+const className = document.getElementById('className');
+const classCreate = document.getElementById('classCreate');
+const classHint = document.getElementById('classHint');
+
+const boardEl = document.getElementById('leaderboard');
+const boardEmpty = document.getElementById('leaderboardEmpty');
+const boardSub = document.getElementById('leaderboardSub');
+
+const quizUnit = document.getElementById('quizUnit');
+const quizTitle = document.getElementById('quizTitle');
+const quizStart = document.getElementById('quizStart');
+const quizOwnToggle = document.getElementById('quizOwnToggle');
+const ownQuiz = document.getElementById('ownQuiz');
+const ownPrompt = document.getElementById('ownPrompt');
+const ownOptions = document.getElementById('ownOptions');
+const ownAdd = document.getElementById('ownAdd');
+const ownStart = document.getElementById('ownStart');
+const ownList = document.getElementById('ownList');
+
+const hostCard = document.getElementById('liveHostCard');
+const liveTitle = document.getElementById('liveTitle');
+const liveCode = document.getElementById('liveCode');
+const liveJoinLink = document.getElementById('liveJoinLink');
+const liveProgress = document.getElementById('liveProgress');
+const liveQuestion = document.getElementById('liveQuestion');
+const liveOptions = document.getElementById('liveOptions');
+const liveTimer = document.getElementById('liveTimer');
+const liveBegin = document.getElementById('liveBegin');
+const liveReveal = document.getElementById('liveReveal');
+const liveNext = document.getElementById('liveNext');
+const liveRestart = document.getElementById('liveRestart');
+const liveEnd = document.getElementById('liveEnd');
+const livePlayers = document.getElementById('livePlayers');
+const livePlayerCount = document.getElementById('livePlayerCount');
+const liveClose = document.getElementById('liveClose');
+
 const UNITS = 6;
+let classes = [];
+let classId = '';
 let students = [];
 let busy = false;
 
-/* The course path, in map order. Only ids that have real lesson content
-   are shown, because those are the ones worth opening early. */
-function courseUnits() {
+/* ---------- Classes ---------- */
+function unitOptions() {
     const units = [];
     for (let unit = 1; unit <= UNITS; unit++) {
-        const ids = [
-            'l' + unit + '-1',
-            'l' + unit + '-2',
-            'l' + unit + '-3',
-            'practice-u' + unit,
-            'chest-u' + unit,
-            'trophy-u' + unit,
-        ].filter(id => LESSONS[id]);
+        const ids = lessonIdsForUnit(unit);
         if (ids.length) units.push({ unit, ids });
     }
     return units;
 }
 
-const UNITS_WITH_LESSONS = courseUnits();
+function lessonIdsForUnit(unit) {
+    return ['l' + unit + '-1', 'l' + unit + '-2', 'l' + unit + '-3', 'practice-u' + unit]
+        .filter(id => LESSONS[id]);
+}
+
+function fillQuizUnits() {
+    quizUnit.innerHTML = '';
+    unitOptions().forEach(({ unit }) => {
+        const option = document.createElement('option');
+        option.value = String(unit);
+        option.textContent = 'Unit ' + unit;
+        quizUnit.appendChild(option);
+    });
+}
+
+/* A ready-made quiz for a unit: every multiple-choice question in that
+   unit's lessons, turned into one game question each. */
+function unitQuestions(unit) {
+    const list = [];
+    lessonIdsForUnit(unit).forEach(id => {
+        const lesson = LESSONS[id] || {};
+        (lesson.questions || []).forEach(question => {
+            if (question.type !== 'choice') return;
+            const options = (question.options || []).slice(0, 4);
+            if (options.length < 2) return;
+            if (!Number.isInteger(question.answer) || question.answer >= options.length) return;
+            list.push({
+                prompt: question.prompt,
+                options,
+                answer: question.answer,
+                time: 20,
+            });
+        });
+    });
+    return list.slice(0, 20);
+}
+
+const UNITS_WITH_LESSONS = unitOptions();
 
 function el(tag, cls, text) {
     const node = document.createElement(tag);
@@ -111,8 +181,7 @@ function lessonRow(student, id) {
 
     const row = el('li', 'unlock-row' + (done ? ' done' : open ? ' open' : ''));
 
-    const name = el('span', 'unlock-name', lesson ? lesson.title : id);
-    row.appendChild(name);
+    row.appendChild(el('span', 'unlock-name', lesson ? lesson.title : id));
 
     const chip = el('span', 'unlock-chip',
         done ? 'DONE' : open ? 'OPEN' : 'LOCKED');
@@ -140,8 +209,20 @@ function studentCard(student) {
     const who = el('div', 'student-who');
     who.appendChild(el('h3', 'student-name', student.name || 'Student'));
     who.appendChild(el('span', 'student-email', student.email || ''));
-    if (student.teacherName) {
-        who.appendChild(el('span', 'student-teacher', 'Student of ' + student.teacherName));
+
+    /* With more than one class, a student can move to another one. */
+    if (classes.length > 1) {
+        const move = el('select', 'student-move');
+        move.setAttribute('aria-label', 'Class of ' + (student.name || 'student'));
+        classes.forEach(row => {
+            const option = document.createElement('option');
+            option.value = row.id;
+            option.textContent = row.name;
+            option.selected = row.id === classId;
+            move.appendChild(option);
+        });
+        move.addEventListener('change', () => moveStudent(student, move.value));
+        who.appendChild(move);
     }
     head.appendChild(who);
 
@@ -185,6 +266,24 @@ function renderStudents() {
     hydrateIcons(listEl);
 }
 
+/* ---------- Leaderboard ---------- */
+function renderLeaderboard(rows) {
+    boardEl.innerHTML = '';
+    rows.forEach(row => {
+        const item = el('li', 'board-row rank-' + Math.min(row.rank, 4));
+        item.appendChild(el('span', 'board-rank', '#' + row.rank));
+        item.appendChild(el('span', 'board-name', row.name));
+        item.appendChild(el('span', 'board-stat', row.xp + ' XP'));
+        item.appendChild(el('span', 'board-stat', row.lessons + ' lessons'));
+        item.appendChild(el('span', 'board-stat', row.accuracy === null ? '—' : row.accuracy + '%'));
+        boardEl.appendChild(item);
+    });
+    boardEmpty.hidden = rows.length > 0;
+    boardSub.textContent = rows.length
+        ? rows.length + ' student' + (rows.length === 1 ? '' : 's') + ' ranked by XP, then by lessons finished'
+        : 'Ranked by XP, then by lessons finished.';
+}
+
 /* ---------- Open or close one lesson ---------- */
 async function setUnlock(student, lessonId, locked, button) {
     if (busy) return;
@@ -203,6 +302,43 @@ async function setUnlock(student, lessonId, locked, button) {
     }
 }
 
+async function moveStudent(student, nextClassId) {
+    if (busy || !nextClassId || nextClassId === classId) return;
+    busy = true;
+    hideError();
+    try {
+        await CLOUD.moveStudent(student.id, nextClassId);
+        await load();
+    } catch (err) {
+        showError(err.message || 'Could not move that student.');
+    } finally {
+        busy = false;
+    }
+}
+
+/* ---------- Classes ---------- */
+function fillClassSelect() {
+    classSelect.innerHTML = '';
+    classes.forEach(row => {
+        const option = document.createElement('option');
+        option.value = row.id;
+        option.textContent = row.name + (row.students === undefined ? '' : ' · ' + row.students);
+        option.selected = row.id === classId;
+        classSelect.appendChild(option);
+    });
+    classSelect.hidden = classes.length < 2;
+}
+
+function showCode(row) {
+    if (!row) {
+        codeEl.textContent = '—';
+        codeTitle.textContent = 'Class code';
+        return;
+    }
+    codeTitle.textContent = row.name + ' code';
+    codeEl.textContent = row.code || '—';
+}
+
 /* ---------- Load ---------- */
 function showPanel(data) {
     hideError();
@@ -212,16 +348,26 @@ function showPanel(data) {
     deniedEl.classList.add('hidden');
     panelEl.classList.remove('hidden');
 
-    codeTitle.textContent = data.classCode ? 'Your class code' : 'Class code';
-    codeEl.textContent = data.classCode || '—';
-    codeRefresh.hidden = !data.classCode;
-    if (!data.classCode) {
-        codeNote.textContent = 'The site owner has not given this account a class code yet.';
+    classes = Array.isArray(data.classes) && data.classes.length
+        ? data.classes
+        : (data.classCode ? [{ id: data.classId || '', name: data.className || 'My class', code: data.classCode }] : []);
+    classId = data.classId || (classes[0] && classes[0].id) || '';
+    fillClassSelect();
+
+    const chosen = classes.find(row => row.id === classId) || classes[0] || null;
+    showCode(chosen);
+    codeRefresh.hidden = !chosen;
+
+    if (!chosen) {
+        codeNote.textContent = 'The site owner has not given this account a class yet.';
     } else if (data.admin) {
         codeNote.textContent = 'You are signed in as the site owner. Students of every teacher are listed below.';
     } else {
         codeNote.textContent = 'Joining gives a student no heart limit and every unit free.';
     }
+    classHint.textContent = classes.length > 1
+        ? 'Pick a class above. Each code joins that class only.'
+        : 'A student joins this class with its code from their account page.';
 
     renderStudents();
     hydrateIcons(panelEl);
@@ -241,7 +387,9 @@ async function load() {
     }
 
     try {
-        showPanel(await CLOUD.teacherOverview());
+        const data = await CLOUD.teacherOverview(classId ? { classId } : {});
+        showPanel(data);
+        await loadLeaderboard();
     } catch (err) {
         if (err.status === 401) {
             CLOUD.forget();
@@ -260,15 +408,279 @@ async function load() {
     }
 }
 
+async function loadLeaderboard() {
+    try {
+        const data = await CLOUD.classLeaderboard(classId);
+        renderLeaderboard(Array.isArray(data.leaderboard) ? data.leaderboard : []);
+    } catch (err) {
+        renderLeaderboard([]);
+    }
+}
+
+/* ---------- Live Quiz ---------- */
+let live = null;
+let liveTimerId = null;
+
+function stopLivePoll() {
+    if (liveTimerId) clearInterval(liveTimerId);
+    liveTimerId = null;
+}
+
+function startLivePoll() {
+    stopLivePoll();
+    liveTimerId = setInterval(pollLive, 1200);
+}
+
+function showHost(hidden) {
+    hostCard.hidden = hidden;
+}
+
+async function createGame(questions, title) {
+    if (busy) return;
+    if (!questions.length) {
+        showError('There are no questions ready for that quiz yet.');
+        return;
+    }
+    busy = true;
+    hideError();
+    try {
+        const data = await CLOUD.liveCreate({
+            classId: classId || null,
+            title: title || (quizUnit.options[quizUnit.selectedIndex] ? 'Unit ' + quizUnit.value + ' quiz' : 'Class quiz'),
+            questions,
+        });
+        live = { gameId: data.gameId, code: data.code, title: data.title };
+        liveTitle.textContent = data.title;
+        liveCode.textContent = data.code;
+        liveJoinLink.textContent = location.origin + '/live.html?code=' + data.code;
+        showHost(false);
+        hostCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        await pollLive();
+        startLivePoll();
+    } catch (err) {
+        showError(err.message || 'Could not start the quiz.');
+    } finally {
+        busy = false;
+    }
+}
+
+function optionRow(text, index, count, correct, chosen) {
+    const row = el('li', 'live-option' + (correct === true ? ' correct' : ''));
+    row.appendChild(el('span', 'live-option-key', 'ABCD'[index] || String(index + 1)));
+    row.appendChild(el('span', 'live-option-text', text));
+    if (count !== null && count !== undefined) {
+        row.appendChild(el('span', 'live-option-count', String(count)));
+    }
+    if (chosen) row.classList.add('chosen');
+    return row;
+}
+
+function renderHost(data) {
+    const phase = data.phase;
+    const total = data.total || 0;
+    const index = (data.game && data.game.index) || 0;
+
+    livePlayerCount.textContent = '(' + data.players.length + ')';
+    livePlayers.innerHTML = '';
+    data.players.slice(0, 12).forEach(player => {
+        const item = el('li', 'live-player');
+        item.appendChild(el('span', 'live-player-rank', '#' + player.rank));
+        item.appendChild(el('span', 'live-player-name', player.name));
+        item.appendChild(el('span', 'live-player-score', String(player.score)));
+        livePlayers.appendChild(item);
+    });
+
+    liveBegin.hidden = phase !== 'lobby';
+    liveReveal.hidden = phase !== 'question';
+    liveNext.hidden = phase !== 'reveal';
+    liveEnd.hidden = phase !== 'question' && phase !== 'reveal';
+    liveRestart.hidden = phase !== 'final';
+
+    if (phase === 'lobby') {
+        liveProgress.textContent = 'Lobby · ' + total + ' question' + (total === 1 ? '' : 's');
+        liveQuestion.textContent = data.players.length
+            ? 'Ready when you are.'
+            : 'Waiting for players…';
+        liveOptions.innerHTML = '';
+        liveTimer.textContent = '';
+        return;
+    }
+
+    if (phase === 'final') {
+        liveProgress.textContent = 'Finished · ' + total + ' question' + (total === 1 ? '' : 's');
+        const winner = data.players[0];
+        liveQuestion.textContent = winner ? winner.name + ' wins with ' + winner.score + ' points!' : 'No players joined.';
+        liveOptions.innerHTML = '';
+        liveTimer.textContent = '';
+        return;
+    }
+
+    const question = data.question;
+    if (!question) return;
+
+    liveProgress.textContent = 'Question ' + (index + 1) + ' of ' + total;
+    liveQuestion.textContent = question.prompt;
+    liveOptions.innerHTML = '';
+    question.options.forEach((option, i) => {
+        const correct = phase === 'reveal' || phase === 'final'
+            ? i === question.answer
+            : null;
+        liveOptions.appendChild(optionRow(option, i, data.counts[i] || 0, correct, false));
+    });
+
+    if (phase === 'reveal') {
+        liveTimer.textContent = data.answered + ' answer' + (data.answered === 1 ? '' : 's') + ' in';
+    } else {
+        updateTimer(data.game.deadline);
+    }
+}
+
+let serverOffset = 0;
+
+function updateTimer(deadline) {
+    if (!deadline) {
+        liveTimer.textContent = '';
+        return;
+    }
+    const left = Math.max(0, Math.round((deadline - (Date.now() + serverOffset)) / 1000));
+    liveTimer.textContent = left > 0 ? left + 's left' : 'Time is up';
+}
+
+setInterval(() => {
+    if (live && hostCard && !hostCard.hidden && liveStateCache && liveStateCache.phase === 'question') {
+        updateTimer(liveStateCache.game.deadline);
+    }
+}, 500);
+
+let liveStateCache = null;
+
+async function pollLive() {
+    if (!live) return;
+    try {
+        const data = await CLOUD.liveHost(live.gameId);
+        liveStateCache = data;
+        serverOffset = (data.now || Date.now()) - Date.now();
+        renderHost(data);
+    } catch (err) {
+        stopLivePoll();
+        showError(err.message || 'Lost the live quiz. Reload the page.');
+    }
+}
+
+async function controlGame(action) {
+    if (busy || !live) return;
+    busy = true;
+    hideError();
+    try {
+        await CLOUD.liveControl(live.gameId, action);
+        await pollLive();
+    } catch (err) {
+        showError(err.message || 'Could not change the quiz.');
+    } finally {
+        busy = false;
+    }
+}
+
+function closeLive() {
+    stopLivePoll();
+    live = null;
+    liveStateCache = null;
+    showHost(true);
+}
+
+/* ---------- Your own quiz ---------- */
+const ownQuestions = [];
+
+function renderOwnList() {
+    ownList.innerHTML = '';
+    ownQuestions.forEach((question, index) => {
+        const item = el('li', 'own-item');
+        item.appendChild(el('span', 'own-item-text',
+            (index + 1) + '. ' + question.prompt + ' → ' + question.options[question.answer]));
+        const remove = el('button', 'own-remove', 'REMOVE');
+        remove.type = 'button';
+        remove.addEventListener('click', () => {
+            ownQuestions.splice(index, 1);
+            renderOwnList();
+        });
+        item.appendChild(remove);
+        ownList.appendChild(item);
+    });
+}
+
+function readOwnQuestion() {
+    const prompt = ownPrompt.value.trim();
+    if (!prompt) {
+        showError('Type the question first.');
+        return null;
+    }
+    const inputs = Array.from(ownOptions.querySelectorAll('.own-option'));
+    const options = inputs.map(input => input.value.trim()).filter(Boolean);
+    if (options.length < 2) {
+        showError('Type at least two answers.');
+        return null;
+    }
+    const picked = Number((ownOptions.querySelector('input[name="ownAnswer"]:checked') || {}).value);
+    const chosenText = inputs[picked] ? inputs[picked].value.trim() : '';
+    const answer = chosenText ? options.indexOf(chosenText) : -1;
+    if (answer < 0) {
+        showError('Mark one answer as correct, and give it text.');
+        return null;
+    }
+    return { prompt, options, answer, time: 20 };
+}
+
+function clearOwnForm() {
+    ownPrompt.value = '';
+    ownOptions.querySelectorAll('.own-option').forEach(input => { input.value = ''; });
+    ownOptions.querySelector('input[name="ownAnswer"]').checked = true;
+}
+
+/* ---------- Wire up ---------- */
 refreshBtn.addEventListener('click', load);
+classSelect.addEventListener('change', () => {
+    classId = classSelect.value;
+    load();
+});
+
+classNewBtn.addEventListener('click', () => {
+    className.hidden = false;
+    classCreate.hidden = false;
+    className.focus();
+});
+
+classCreate.addEventListener('click', async () => {
+    const name = className.value.trim();
+    if (!name) {
+        showError('Give the class a name.');
+        return;
+    }
+    classCreate.disabled = true;
+    hideError();
+    try {
+        const data = await CLOUD.createClass(name);
+        className.value = '';
+        className.hidden = true;
+        classCreate.hidden = true;
+        classId = data.class ? data.class.id : classId;
+        await load();
+    } catch (err) {
+        showError(err.message || 'Could not make that class.');
+    } finally {
+        classCreate.disabled = false;
+    }
+});
+
 codeRefresh.addEventListener('click', async () => {
     if (busy) return;
     busy = true;
     hideError();
     codeRefresh.disabled = true;
     try {
-        const data = await CLOUD.teacherCode();
-        codeEl.textContent = data.classCode || '—';
+        const data = await CLOUD.teacherCode(classId);
+        const chosen = classes.find(row => row.id === (data.classId || classId));
+        if (chosen) chosen.code = data.classCode;
+        showCode(chosen);
     } catch (err) {
         showError(err.message || 'Could not make a new code.');
     } finally {
@@ -277,5 +689,36 @@ codeRefresh.addEventListener('click', async () => {
     }
 });
 
+quizStart.addEventListener('click', () => {
+    const unit = Number(quizUnit.value) || 1;
+    createGame(unitQuestions(unit), quizTitle.value.trim() || ('Unit ' + unit + ' quiz'));
+});
+
+quizOwnToggle.addEventListener('click', () => {
+    ownQuiz.hidden = !ownQuiz.hidden;
+});
+
+ownAdd.addEventListener('click', () => {
+    hideError();
+    const question = readOwnQuestion();
+    if (!question) return;
+    ownQuestions.push(question);
+    clearOwnForm();
+    renderOwnList();
+    ownPrompt.focus();
+});
+
+ownStart.addEventListener('click', () => {
+    createGame(ownQuestions.slice(), quizTitle.value.trim() || 'My quiz');
+});
+
+liveBegin.addEventListener('click', () => controlGame('start'));
+liveReveal.addEventListener('click', () => controlGame('reveal'));
+liveNext.addEventListener('click', () => controlGame('next'));
+liveEnd.addEventListener('click', () => controlGame('end'));
+liveRestart.addEventListener('click', () => controlGame('reset'));
+liveClose.addEventListener('click', closeLive);
+
+fillQuizUnits();
 hydrateIcons();
 load();

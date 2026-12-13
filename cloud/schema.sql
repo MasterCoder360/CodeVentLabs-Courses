@@ -12,7 +12,58 @@ CREATE TABLE IF NOT EXISTS users (
     email_verified INTEGER NOT NULL DEFAULT 0,
     role           TEXT NOT NULL DEFAULT 'learner',  -- 'learner' | 'student' | 'teacher'
     teacher_id     TEXT,                             -- a student's teacher
-    class_code     TEXT                              -- a teacher's join code (unique)
+    class_code     TEXT,                             -- a teacher's join code (unique)
+    class_id       TEXT                              -- the class a student belongs to
+);
+
+-- A teacher can have several classes; each one has its own join code.
+CREATE TABLE IF NOT EXISTS classes (
+    id         TEXT PRIMARY KEY,
+    teacher_id TEXT NOT NULL,
+    name       TEXT NOT NULL,
+    code       TEXT NOT NULL UNIQUE,
+    created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS classes_teacher ON classes (teacher_id);
+
+-- Live Quiz games, the players in them and every answer.
+CREATE TABLE IF NOT EXISTS live_games (
+    id         TEXT PRIMARY KEY,
+    code       TEXT NOT NULL UNIQUE,
+    teacher_id TEXT NOT NULL,
+    class_id   TEXT,
+    title      TEXT NOT NULL,
+    questions  TEXT NOT NULL,
+    phase      TEXT NOT NULL DEFAULT 'lobby',
+    q_index    INTEGER NOT NULL DEFAULT 0,
+    q_started  INTEGER NOT NULL DEFAULT 0,
+    q_deadline INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS live_players (
+    game_id   TEXT NOT NULL,
+    player_id TEXT NOT NULL,
+    user_id   TEXT,
+    name      TEXT NOT NULL,
+    score     INTEGER NOT NULL DEFAULT 0,
+    joined_at INTEGER NOT NULL,
+    last_seen INTEGER NOT NULL,
+    PRIMARY KEY (game_id, player_id)
+);
+
+CREATE TABLE IF NOT EXISTS live_answers (
+    game_id   TEXT NOT NULL,
+    q_index   INTEGER NOT NULL,
+    player_id TEXT NOT NULL,
+    choice    INTEGER NOT NULL,
+    correct   INTEGER NOT NULL DEFAULT 0,
+    points    INTEGER NOT NULL DEFAULT 0,
+    ms        INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (game_id, q_index, player_id)
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS users_class_code

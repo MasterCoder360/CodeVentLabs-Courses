@@ -12,7 +12,7 @@
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="account.css">
     <link rel="stylesheet" href="admin.css?v=4">
-    <link rel="stylesheet" href="teacher.css">
+    <link rel="stylesheet" href="teacher.css?v=2">
 </head>
 <body class="courses-page account-page admin-page teacher-page">
 
@@ -80,11 +80,30 @@
 
         <!-- ===== THE TEACHER ===== -->
         <section class="account-panel hidden" id="teacherPanel">
+            <div class="account-card">
+                <div class="admin-bar">
+                    <div>
+                        <h2 class="card-title">Your classes</h2>
+                        <p class="admin-sub">Each class has its own code, students and leaderboard.</p>
+                    </div>
+                    <button type="button" class="btn-secondary admin-refresh" id="classNewBtn">
+                        <span data-icon="user-plus"></span> NEW CLASS
+                    </button>
+                </div>
+                <div class="class-row">
+                    <label class="class-label" for="classSelect">CLASS</label>
+                    <select class="class-select" id="classSelect"></select>
+                    <input class="class-input" id="className" maxlength="40" placeholder="Class name" hidden>
+                    <button type="button" class="btn-primary" id="classCreate" hidden>CREATE</button>
+                </div>
+                <p class="admin-sub" id="classHint">A student joins a class with its code from their account page.</p>
+            </div>
+
             <div class="account-card code-card">
                 <div class="admin-bar">
                     <div>
-                        <h2 class="card-title" id="codeTitle">Your class code</h2>
-                        <p class="admin-sub">A student types this on their account page to join your class.</p>
+                        <h2 class="card-title" id="codeTitle">Class code</h2>
+                        <p class="admin-sub">A student types this on their account page to join this class.</p>
                     </div>
                     <button type="button" class="btn-secondary admin-refresh" id="codeRefresh">
                         <span data-icon="refresh-cw"></span> NEW CODE
@@ -95,6 +114,19 @@
             </div>
 
             <div class="account-card">
+                <div class="admin-bar">
+                    <div>
+                        <h2 class="card-title">Class leaderboard</h2>
+                        <p class="admin-sub" id="leaderboardSub">Ranked by XP, then by lessons finished.</p>
+                    </div>
+                </div>
+                <ol class="leaderboard" id="leaderboard"></ol>
+                <p class="admin-empty" id="leaderboardEmpty" hidden>
+                    No students in this class yet.
+                </p>
+            </div>
+
+            <div class="account-card>
                 <div class="admin-bar">
                     <div>
                         <h2 class="card-title">Students</h2>
@@ -112,6 +144,85 @@
                 <p class="admin-foot">
                     Accuracy is the best score a student reached in each lesson. “Unlock” opens a lesson before its turn in the course.
                 </p>
+            </div>
+
+            <!-- ===== LIVE QUIZ ===== -->
+            <div class="account-card live-card">
+                <div class="admin-bar">
+                    <div>
+                        <h2 class="card-title">Live Quiz</h2>
+                        <p class="admin-sub">A class game like Kahoot: every student joins with a code and answers on their own device.</p>
+                    </div>
+                </div>
+
+                <div class="live-form" id="liveForm">
+                    <div class="live-field">
+                        <label for="quizUnit">Unit quiz (ready to play)</label>
+                        <select id="quizUnit"></select>
+                    </div>
+                    <div class="live-field">
+                        <label for="quizTitle">Quiz name (optional)</label>
+                        <input id="quizTitle" maxlength="60" placeholder="Unit 1 warm-up">
+                    </div>
+                    <div class="live-actions">
+                        <button type="button" class="btn-primary" id="quizStart">START LIVE QUIZ</button>
+                        <button type="button" class="btn-secondary" id="quizOwnToggle">MAKE YOUR OWN</button>
+                    </div>
+                </div>
+
+                <div class="own-quiz" id="ownQuiz" hidden>
+                    <p class="admin-sub">Write your own questions. Add them one by one, then start the game.</p>
+                    <div class="live-field">
+                        <label for="ownPrompt">Question</label>
+                        <input id="ownPrompt" maxlength="280" placeholder="What does print() do?">
+                    </div>
+                    <div class="own-options" id="ownOptions">
+                        <label><input type="radio" name="ownAnswer" value="0" checked> <input class="own-option" maxlength="120" placeholder="Answer 1"></label>
+                        <label><input type="radio" name="ownAnswer" value="1"> <input class="own-option" maxlength="120" placeholder="Answer 2"></label>
+                        <label><input type="radio" name="ownAnswer" value="2"> <input class="own-option" maxlength="120" placeholder="Answer 3"></label>
+                        <label><input type="radio" name="ownAnswer" value="3"> <input class="own-option" maxlength="120" placeholder="Answer 4"></label>
+                    </div>
+                    <div class="live-actions">
+                        <button type="button" class="btn-secondary" id="ownAdd">ADD QUESTION</button>
+                        <button type="button" class="btn-primary" id="ownStart">START MY QUIZ</button>
+                    </div>
+                    <ol class="own-list" id="ownList"></ol>
+                    <p class="admin-foot">The radio button marks the correct answer. Empty answer boxes are left out.</p>
+                </div>
+            </div>
+
+            <!-- ===== HOST VIEW ===== -->
+            <div class="account-card live-host" id="liveHostCard" hidden>
+                <div class="admin-bar">
+                    <div>
+                        <h2 class="card-title" id="liveTitle">Live quiz</h2>
+                        <p class="admin-sub">Students open <b>live.html</b> and type this code.</p>
+                    </div>
+                    <button type="button" class="btn-secondary" id="liveClose">CLOSE</button>
+                </div>
+
+                <p class="live-code" id="liveCode">—</p>
+                <p class="live-join">Join at <b id="liveJoinLink">live.html</b></p>
+
+                <div class="live-stage">
+                    <p class="live-progress" id="liveProgress"></p>
+                    <h3 class="live-question" id="liveQuestion">Waiting for players…</h3>
+                    <ul class="live-options" id="liveOptions"></ul>
+                    <p class="live-timer" id="liveTimer"></p>
+                </div>
+
+                <div class="live-actions">
+                    <button type="button" class="btn-primary" id="liveBegin">START GAME</button>
+                    <button type="button" class="btn-secondary" id="liveReveal" hidden>SHOW ANSWER</button>
+                    <button type="button" class="btn-primary" id="liveNext" hidden>NEXT QUESTION</button>
+                    <button type="button" class="btn-secondary" id="liveRestart" hidden>PLAY AGAIN</button>
+                    <button type="button" class="btn-secondary" id="liveEnd" hidden>END</button>
+                </div>
+
+                <div class="live-players">
+                    <h4>Players <span id="livePlayerCount">(0)</span></h4>
+                    <ul id="livePlayers"></ul>
+                </div>
             </div>
 
             <p class="account-back">
@@ -134,7 +245,7 @@
     <script src="lessons-units-4.js"></script>
     <script src="lessons-units-5.js"></script>
     <script src="lessons-units-6.js"></script>
-    <script src="cloud.js?v=4"></script>
+    <script src="cloud.js?v=5"></script>
     <script src="teacher.js"></script>
 </body>
 </html>
