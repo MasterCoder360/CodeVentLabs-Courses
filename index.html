@@ -44,6 +44,7 @@
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="paywall.css">
     <link rel="stylesheet" href="mascot.css">
+    <link rel="stylesheet" href="fun.css?v=2">
     <link rel="stylesheet" href="people.css?v=5">
 </head>
 <body class="courses-page">
@@ -109,7 +110,21 @@
                 <span class="stat-value" id="statHearts">5</span>
                 <span class="stat-label" id="statHeartLabel">hearts</span>
             </div>
+            <div class="stat-pill daily-pill" id="dailyPill" title="Daily goal">
+                <span class="daily-ring" aria-hidden="true">
+                    <svg viewBox="0 0 36 36">
+                        <circle class="daily-ring-track" cx="18" cy="18" r="15"></circle>
+                        <circle class="daily-ring-fill" id="dailyRingFill" cx="18" cy="18" r="15"></circle>
+                    </svg>
+                </span>
+                <span class="stat-value daily-count" id="dailyCount">0/30</span>
+                <span class="stat-label">daily goal</span>
+            </div>
             <div class="stat-spacer"></div>
+            <button class="stat-pill sound-pill" id="soundBtn" type="button" aria-pressed="true" title="Sound effects on">
+                <svg class="stat-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"></path><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"></path></svg>
+                <span class="stat-label sound-label">sound on</span>
+            </button>
             <a href="account.html" class="account-chip" id="accountChip" title="Your account">
                 <span class="avatar" id="avatarIcon" data-icon="bird"></span>
                 <span class="account-name" id="accountName">Guest</span>
@@ -414,6 +429,7 @@
             <div class="player-bar"><div class="player-bar-fill" id="playerFill"></div></div>
             <span class="player-hearts" id="playerHearts"></span>
         </div>
+        <div class="combo-badge" id="comboBadge" hidden aria-live="polite"></div>
         <div class="player-body" id="playerBody"></div>
         <div class="player-footer" id="playerFooter">
             <div class="player-footer-inner">
@@ -442,7 +458,8 @@
     <script src="lessons-units-5.js" defer></script>
     <script src="lessons-units-6.js" defer></script>
     <script src="cloud.js?v=4" defer></script>
-    <script src="script.js?v=2" defer></script>
+    <script src="script.js?v=4" defer></script>
+    <script src="fun.js?v=2" defer></script>
     <script src="people.js?v=9" defer></script>
 </body>
 </html>

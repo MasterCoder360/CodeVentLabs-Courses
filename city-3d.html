@@ -20,11 +20,14 @@
     <link rel="icon" href="favicon.ico" sizes="any">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
-    <link rel="stylesheet" href="city.css?v=15">
+    <link rel="stylesheet" href="city.css?v=18">
 </head>
 <body data-mood="day">
 
     <div id="stage" aria-label="CodeVent City, an interactive 3D city"></div>
+
+    <!-- the flight visor (Lottie); hidden until the file is ready -->
+    <div id="visorLayer" class="city-visor" aria-hidden="true" hidden></div>
 
     <!-- ===== top bar ===== -->
     <header class="city-bar">
@@ -143,7 +146,8 @@
         }
     }
     </script>
-    <script type="module" src="city.js?v=15"></script>
+    <script type="module" src="city.js?v=16"></script>
+    <script src="city-visor.js?v=4" defer></script>
     <script src="pwa.js" defer></script>
 </body>
 </html>

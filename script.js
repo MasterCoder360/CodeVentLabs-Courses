@@ -77,6 +77,78 @@ function saveState() {
 
 let state = loadState();
 
+/* ---------- Daily goal ----------
+   A small target for the day: 30 XP fills the ring in the stats bar,
+   and +10 gems is the reward for reaching it. Kept on this device in
+   its own localStorage key so no cloud change is needed, and reset on
+   the first visit of a new day. */
+const DAILY_KEY = 'cvl_daily_goal_v1';
+const DAILY_GOAL = 30;
+const DAILY_REWARD = 10;
+
+function todayKey() {
+    const d = new Date();
+    return d.getFullYear() + '-'
+        + String(d.getMonth() + 1).padStart(2, '0') + '-'
+        + String(d.getDate()).padStart(2, '0');
+}
+
+function loadDaily() {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(DAILY_KEY) || 'null'); } catch { saved = null; }
+    const today = todayKey();
+    if (!saved || saved.date !== today) return { date: today, xp: 0, done: false };
+    return { date: today, xp: Math.max(0, Number(saved.xp) || 0), done: saved.done === true };
+}
+
+let daily = loadDaily();
+
+function saveDaily() {
+    try { localStorage.setItem(DAILY_KEY, JSON.stringify(daily)); } catch { /* ignore */ }
+}
+
+/* Start a fresh ring when the date changes (for example when the tab
+   stays open past midnight). */
+function resetDailyIfNeeded() {
+    if (daily.date === todayKey()) return false;
+    daily = { date: todayKey(), xp: 0, done: false };
+    saveDaily();
+    return true;
+}
+
+const DAILY_RING_LEN = 2 * Math.PI * 15;
+
+function renderDaily() {
+    resetDailyIfNeeded();
+    const fill = document.getElementById('dailyRingFill');
+    const count = document.getElementById('dailyCount');
+    const pill = document.getElementById('dailyPill');
+    if (!fill || !count || !pill) return;
+    const shown = Math.min(daily.xp, DAILY_GOAL);
+    fill.style.strokeDashoffset = (DAILY_RING_LEN * (1 - shown / DAILY_GOAL)).toFixed(2);
+    count.textContent = daily.done ? 'done!' : shown + '/' + DAILY_GOAL;
+    pill.classList.toggle('done', daily.done);
+    pill.title = daily.done
+        ? 'Daily goal met — +' + DAILY_REWARD + ' gems. Come back tomorrow!'
+        : shown + ' of ' + DAILY_GOAL + ' XP today · +' + DAILY_REWARD + ' gems at the goal';
+}
+
+/* Add XP to today's ring. Returns true on the step that meets the goal,
+   so the caller can celebrate and save the gem reward. */
+function addDailyXP(amount) {
+    resetDailyIfNeeded();
+    if (daily.done) return false;
+    daily.xp += amount;
+    saveDaily();
+    if (daily.xp >= DAILY_GOAL) {
+        daily.done = true;
+        saveDaily();
+        state.gems += DAILY_REWARD;
+        return true;
+    }
+    return false;
+}
+
 /* ---------- Hearts ----------
    Hearts come back on their own: one every HEART_REFILL_MS until the
    bar is full again, so nobody is ever stuck at zero. heartsAt is the
@@ -253,6 +325,7 @@ function renderStats() {
     const signedIn = !!(state.user && state.user.name);
     document.getElementById('accountName').textContent = signedIn ? state.user.name : 'Guest';
     setAvatar(signedIn ? 'user' : 'bird');
+    renderDaily();
 }
 
 function setAvatar(name) {
@@ -486,9 +559,13 @@ document.getElementById('lessonModalStart').addEventListener('click', () => {
     }
 
     const list = state.completed[state.course] || (state.completed[state.course] = []);
-    if (!list.includes(id)) {
+    const fresh = !list.includes(id);
+    let goalMet = false;
+    if (fresh) {
+        const gain = isChest ? 5 : 10;
         list.push(id);
-        state.xp += isChest ? 5 : 10;
+        state.xp += gain;
+        goalMet = addDailyXP(gain);
         if (isChest) state.gems += 20;
         touchStreak();
         saveState();
@@ -497,6 +574,8 @@ document.getElementById('lessonModalStart').addEventListener('click', () => {
     closeModal(lessonModal);
     renderStats();
     renderPath();
+    if (fresh && window.Fun) Fun.reward(isChest ? 'chest' : 'node');
+    if (goalMet && window.Fun && Fun.goal) Fun.goal();
 });
 
 nodes.forEach(n => n.addEventListener('click', () => onNodeClick(n)));
@@ -584,6 +663,8 @@ function startLesson(id) {
         total: lesson.questions.length,
         correct: 0,
         mistakes: 0,
+        combo: 0,                // right answers in a row in this run
+        bonus: 0,                // bonus XP earned by the combo
         accuracy: 0,
         pass: lesson.pass || 0,  // unit quizzes need this % to count as passed
         checked: false,
@@ -723,7 +804,9 @@ function renderPlayer() {
             : run.pass ? 'Passed! Every lesson in this unit is now behind you.'
             : 'Nice work. Mistakes are how coders learn.'));
         const stats = el('div', 'p-stats');
-        [['+' + run.reward, 'XP EARNED'], [acc + '%', 'ACCURACY'], [state.hearts, 'HEARTS LEFT']]
+        const cells = [['+' + run.reward, 'XP EARNED'], [acc + '%', 'ACCURACY'], [state.hearts, 'HEARTS LEFT']];
+        if (run.bonus > 0) cells.push(['+' + run.bonus, 'COMBO BONUS']);
+        cells
             .forEach(([v, l]) => {
                 const s = el('div', 'p-stat');
                 s.appendChild(el('b', '', String(v)));
@@ -784,10 +867,14 @@ function checkAnswer() {
 
     if (ok) {
         run.correct++;
+        run.combo = (run.combo || 0) + 1;
+        if (run.combo >= 3) run.bonus = (run.bonus || 0) + 1;
         setFooter('correct', 'Nice!', q.explain);
         mascotCheer();
+        if (window.Fun) Fun.right(run.combo);
     } else {
         run.mistakes++;
+        run.combo = 0;
         spendHeart();
         saveState();
         renderStats();
@@ -795,6 +882,7 @@ function checkAnswer() {
         run.queue.push(q);   // asked again at the end
         setFooter('incorrect', 'Not quite. Answer: ' + shown, q.explain);
         mascotEncourage();
+        if (window.Fun) Fun.wrong();
     }
     playerFill.style.width = Math.round((run.correct / run.total) * 100) + '%';
     playerAction.textContent = 'CONTINUE';
@@ -826,13 +914,17 @@ function finishLesson() {
     run.reward = first
         ? (run.lesson.xp || XP_LESSON) + (run.mistakes === 0 ? XP_PERFECT_BONUS : 0)
         : XP_REPLAY;
+    run.reward += run.bonus || 0;
     state.xp += run.reward;
+    const goalMet = addDailyXP(run.reward);
     touchStreak();
     saveState();
     renderStats();
     run.phase = 'done';
     renderPlayer();
     mascotCheer(run.mistakes === 0 ? 'Bravo! Perfect run!' : 'Bravo!', 'pose');
+    if (window.Fun) Fun.finish(run);
+    if (goalMet && window.Fun && Fun.goal) Fun.goal();
 
     // Guests are invited to save this progress to an account.
     if (!state.user) openModal(authModal);

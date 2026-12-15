@@ -123,6 +123,10 @@ const DEFAULT_MOOD = 'day';
 const MOOD_ORDER = ['day', 'dusk', 'night'];
 const MOOD_LABELS = { day: 'Day', dusk: 'Dusk', night: 'Night' };
 
+/* how strongly the neon shows right now; the mood switch sets it and
+   the frame loop uses it for the lights it animates by hand */
+let moodGlow = MOODS[DEFAULT_MOOD].glow;
+
 const stage = document.getElementById('stage');
 const loader = document.getElementById('loader');
 const fallback = document.getElementById('fallback');
@@ -1566,6 +1570,7 @@ function applyMood(name) {
     shaft.color.set(mood.buildingColor);
     shaft.emissiveIntensity = 1.05 * mood.windows;
 
+    moodGlow = mood.glow;
     glowMaterials.forEach((material) => {
         material.opacity = material.userData.baseOpacity * mood.glow;
     });
@@ -2277,6 +2282,213 @@ function resize() {
 
 window.addEventListener('resize', resize);
 
+/* ---------- the neon district ----------
+
+   A futuristic skyline reads by its lights more than by its shapes,
+   so this block lights the city the way a night-time engine demo
+   does: glowing pads on the roofs, antenna beacons, holographic
+   boards floating over the plaza, and searchlights sweeping the
+   towers. Everything is additive and batched — one draw call for
+   the roof pads, one for the antennae, one for the beacons, one
+   plane per board and a few cones — so the look costs almost
+   nothing on top of the buildings. */
+
+const NEON = [CYAN, BRAND, PURPLE];
+
+/* lit pads on every roof tall enough to be seen from the street */
+const padGeo = new THREE.PlaneGeometry(1, 1);
+padGeo.rotateX(-Math.PI / 2);
+const padMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.4,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+    fog: false
+});
+padMat.userData.baseOpacity = 0.4;
+glowMaterials.push(padMat);
+
+const padItems = [];
+Object.values(BUCKETS).forEach((bucket) => {
+    bucket.items.forEach((b) => {
+        if (b.h > 24) padItems.push(b);
+    });
+});
+
+const roofPads = new THREE.InstancedMesh(padGeo, padMat, padItems.length);
+roofPads.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+padItems.forEach((b, i) => {
+    dummy.position.set(b.x, b.h + 0.35, b.z);
+    dummy.rotation.set(0, b.rot, 0);
+    dummy.scale.set(b.w * 0.82, 1, b.d * 0.82);
+    dummy.updateMatrix();
+    roofPads.setMatrixAt(i, dummy.matrix);
+    roofPads.setColorAt(i, new THREE.Color(NEON[i % NEON.length]));
+});
+roofPads.instanceMatrix.needsUpdate = true;
+if (roofPads.instanceColor) roofPads.instanceColor.needsUpdate = true;
+scene.add(roofPads);
+
+/* antennae and their red warning beacons, on the tallest blocks */
+const spireGeo = new THREE.CylinderGeometry(0.18, 0.5, 1, 6);
+spireGeo.translate(0, 0.5, 0);
+const spireMat = new THREE.MeshStandardMaterial({
+    color: 0x2c3f52,
+    roughness: 0.5,
+    metalness: 0.8
+});
+const tallOnes = padItems.slice().sort((a, b) => b.h - a.h).slice(0, 34);
+const antennae = new THREE.InstancedMesh(spireGeo, spireMat, tallOnes.length);
+const tips = [];
+tallOnes.forEach((b, i) => {
+    const h = between(7, 20);
+    dummy.position.set(b.x, b.h, b.z);
+    dummy.rotation.set(0, b.rot, 0);
+    dummy.scale.set(1, h, 1);
+    dummy.updateMatrix();
+    antennae.setMatrixAt(i, dummy.matrix);
+    tips.push(b.x, b.h + h, b.z);
+});
+antennae.instanceMatrix.needsUpdate = true;
+scene.add(antennae);
+
+const tipGeo = new THREE.BufferGeometry();
+tipGeo.setAttribute('position', new THREE.Float32BufferAttribute(tips, 3));
+const tipMat = new THREE.PointsMaterial({
+    color: 0xff5d5d,
+    size: 3.4,
+    sizeAttenuation: false,
+    transparent: true,
+    opacity: 0.9,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+    fog: false
+});
+tipMat.userData.baseOpacity = 0.9;
+glowMaterials.push(tipMat);
+scene.add(new THREE.Points(tipGeo, tipMat));
+
+/* holographic boards: neon lettering on clear glass, so the skyline
+   keeps showing through the panels */
+function boardTexture(title, line, accent) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    ctx.clearRect(0, 0, 512, 256);
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 5;
+    ctx.strokeRect(9, 9, 494, 238);
+    ctx.globalAlpha = 0.55;
+    ctx.strokeRect(22, 22, 468, 212);
+    ctx.globalAlpha = 1;
+
+    ctx.fillStyle = accent;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 76px ui-monospace, Menlo, Consolas, monospace';
+    ctx.fillText(title, 256, 105, 430);
+    ctx.font = '600 30px ui-monospace, Menlo, Consolas, monospace';
+    ctx.fillText(line, 256, 178, 430);
+
+    /* corner ticks, the usual HUD detail */
+    ctx.fillRect(9, 9, 54, 7);
+    ctx.fillRect(9, 9, 7, 54);
+    ctx.fillRect(449, 240, 54, 7);
+    ctx.fillRect(496, 193, 7, 54);
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 4;
+    return texture;
+}
+
+const BOARD_DATA = [
+    { title: 'CODEVENT', line: 'BUILD · SHIP · LEARN', colour: '#8dff9a' },
+    { title: 'PYTHON 3', line: 'UNIT 04 OPEN', colour: '#7fe4ff' },
+    { title: 'LIVE QUIZ', line: 'JOIN THE CLASS', colour: '#d59bff' },
+    { title: 'CLASS CODE', line: 'ASK YOUR TEACHER', colour: '#8dff9a' },
+    { title: 'FUNCTIONS', line: 'LOOPS · LISTS', colour: '#7fe4ff' },
+    { title: 'HQ', line: 'FLOOR 61', colour: '#ffe08a' }
+];
+
+const billboards = [];
+BOARD_DATA.forEach((data) => {
+    const texture = boardTexture(data.title, data.line, data.colour);
+    if (!texture) return;
+
+    const material = new THREE.MeshBasicMaterial({
+        map: texture,
+        transparent: true,
+        opacity: 0.85,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.FrontSide,
+        toneMapped: false,
+        fog: false
+    });
+    material.userData.baseOpacity = 0.85;
+    glowMaterials.push(material);
+
+    const angle = (billboards.length / BOARD_DATA.length) * Math.PI * 2 + 0.4;
+    const radius = between(185, 275);
+    const x = Math.sin(angle) * radius;
+    const z = Math.cos(angle) * radius;
+    const y = between(62, 122);
+
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(74, 37), material);
+    mesh.position.set(x, y, z);
+    /* face the plaza, so every board is read from the street */
+    mesh.lookAt(0, y, 0);
+    scene.add(mesh);
+
+    billboards.push({ mesh, baseY: y, phase: rnd() * Math.PI * 2 });
+});
+
+/* searchlights: wide cones that sweep the sky from the crown and
+   from two of the outer towers */
+const beams = [];
+
+function addBeam(x, z, y, colour, tilt, speed, phase) {
+    const material = new THREE.MeshBasicMaterial({
+        color: colour,
+        transparent: true,
+        opacity: 0.07,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+        fog: false
+    });
+    material.userData.baseOpacity = 0.07;
+    glowMaterials.push(material);
+
+    const group = new THREE.Group();
+    group.position.set(x, y, z);
+    group.rotation.z = tilt;
+    group.rotation.y = phase;
+
+    const cone = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.4, 13, 230, 18, 1, true),
+        material
+    );
+    cone.position.y = 115;
+    group.add(cone);
+    scene.add(group);
+    beams.push({ group, tilt, speed, phase });
+}
+
+addBeam(0, 0, 300, 0x8dff9a, 0.36, 0.16, 0);
+addBeam(0, 0, 300, 0x7fe4ff, 0.42, -0.12, 2.1);
+addBeam(0, 0, 300, 0xd59bff, 0.3, 0.09, 4.2);
+addBeam(240, -210, 96, 0x7fe4ff, 0.34, 0.2, 1.3);
+addBeam(-260, 190, 110, 0x8dff9a, 0.38, -0.17, 3.4);
+
 /* ---------- animate ---------- */
 
 let elapsed = 0;
@@ -2401,6 +2613,23 @@ function frame() {
         cars.setMatrixAt(i, dummy.matrix);
     }
     cars.instanceMatrix.needsUpdate = true;
+
+    /* ---- neon district ---- */
+    billboards.forEach((board, i) => {
+        board.mesh.position.y = board.baseY + Math.sin(elapsed * 0.7 + board.phase) * 1.8;
+        const flicker = 0.72 + Math.abs(Math.sin(elapsed * (1.1 + i * 0.17) + board.phase)) * 0.28;
+        board.mesh.material.opacity = 0.85 * flicker * moodGlow;
+    });
+
+    beams.forEach((beam, i) => {
+        beam.group.rotation.y = beam.phase + elapsed * beam.speed;
+        beam.group.rotation.z = beam.tilt + Math.sin(elapsed * 0.5 + i) * 0.08;
+    });
+
+    roofPads.material.opacity = padMat.userData.baseOpacity
+        * (0.78 + Math.sin(elapsed * 1.3) * 0.12) * moodGlow;
+    tipMat.opacity = tipMat.userData.baseOpacity
+        * (0.4 + Math.abs(Math.sin(elapsed * 2.1)) * 0.6) * moodGlow;
 
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
