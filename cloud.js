@@ -75,6 +75,29 @@ const CLOUD = (() => {
         write(USER_KEY, user ? JSON.stringify(user) : null);
     }
 
+    /* The daily goal follows the account: the later date wins, and on the
+       same date the higher XP count and the reward flag are kept, so two
+       devices never lose today's progress or pay the reward twice. */
+    function mergeDaily(a, b) {
+        const clean = (d) => {
+            if (!d || typeof d !== 'object') return null;
+            if (typeof d.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(d.date)) return null;
+            const xp = Math.max(0, Math.floor(Number(d.xp) || 0));
+            return { date: d.date, xp, done: d.done === true };
+        };
+        const localD = clean(a);
+        const remoteD = clean(b);
+        if (!localD) return remoteD || { date: '', xp: 0, done: false };
+        if (!remoteD) return localD;
+        if (localD.date > remoteD.date) return localD;
+        if (remoteD.date > localD.date) return remoteD;
+        return {
+            date: localD.date,
+            xp: Math.max(localD.xp, remoteD.xp),
+            done: localD.done || remoteD.done,
+        };
+    }
+
     /* Union of lesson ids, best-of for the counters. Used when a guest
        with progress on this device signs in for the first time.
 
@@ -86,6 +109,7 @@ const CLOUD = (() => {
             course: 'python', xp: 0, gems: 500, hearts: 5, heartsAt: 0,
             streak: 0, lastActive: null, completed: {}, adminAt: 0,
             unlocked: [], scores: {}, paid: false, paidAt: 0,
+            daily: { date: '', xp: 0, done: false },
         }, remote || {});
         if (!local) return base;
 
@@ -131,6 +155,7 @@ const CLOUD = (() => {
             adminAt: best(base.adminAt, local.adminAt),
             streak: best(base.streak, local.streak),
             lastActive: base.lastActive || local.lastActive || null,
+            daily: mergeDaily(local.daily, base.daily),
             completed,
         };
     }

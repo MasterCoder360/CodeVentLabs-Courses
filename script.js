@@ -54,6 +54,7 @@ const DEFAULT_STATE = {
     streak: 0,
     lastActive: null,      // ISO date string of last completed lesson
     completed: {},         // { courseId: [lessonId, ...] }
+    daily: { date: '', xp: 0, done: false },  // today's daily goal, synced with the account
 };
 
 function loadState() {
@@ -66,12 +67,16 @@ function loadState() {
     }
 }
 
-function saveState() {
+function persistStateLocally() {
     try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (e) {
         console.warn('Could not persist progress locally:', e);
     }
+}
+
+function saveState() {
+    persistStateLocally();
     if (!applyingRemote) queueCloudSave();
 }
 
@@ -79,10 +84,11 @@ let state = loadState();
 
 /* ---------- Daily goal ----------
    A small target for the day: 30 XP fills the ring in the stats bar,
-   and +10 gems is the reward for reaching it. Kept on this device in
-   its own localStorage key so no cloud change is needed, and reset on
-   the first visit of a new day. */
-const DAILY_KEY = 'cvl_daily_goal_v1';
+   and +10 gems is the reward for reaching it. The record lives in the
+   progress object (state.daily), so it travels with the signed-in
+   account and is saved on this device for guests. A new day starts a
+   fresh ring. */
+const DAILY_KEY = 'cvl_daily_goal_v1';   // old device-only copy, moved into state
 const DAILY_GOAL = 30;
 const DAILY_REWARD = 10;
 
@@ -93,26 +99,40 @@ function todayKey() {
         + String(d.getDate()).padStart(2, '0');
 }
 
-function loadDaily() {
-    let saved = null;
-    try { saved = JSON.parse(localStorage.getItem(DAILY_KEY) || 'null'); } catch { saved = null; }
-    const today = todayKey();
-    if (!saved || saved.date !== today) return { date: today, xp: 0, done: false };
-    return { date: today, xp: Math.max(0, Number(saved.xp) || 0), done: saved.done === true };
+/* Read a saved daily record as-is (any date), or null when it is junk. */
+function readDaily(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    if (typeof raw.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(raw.date)) return null;
+    const xp = Math.max(0, Math.floor(Number(raw.xp) || 0));
+    return { date: raw.date, xp, done: raw.done === true || xp >= DAILY_GOAL };
 }
 
-let daily = loadDaily();
-
-function saveDaily() {
-    try { localStorage.setItem(DAILY_KEY, JSON.stringify(daily)); } catch { /* ignore */ }
+/* Copy today's record from the old device-only key, if there is one. */
+function adoptLegacyDaily() {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(DAILY_KEY) || 'null'); } catch { saved = null; }
+    try { localStorage.removeItem(DAILY_KEY); } catch { /* ignore */ }
+    const legacy = readDaily(saved);
+    if (!legacy) return;
+    const current = readDaily(state.daily);
+    if (!current || legacy.date > current.date
+        || (legacy.date === current.date && legacy.xp > current.xp)) {
+        state.daily = legacy;
+        persistStateLocally();
+    }
 }
 
 /* Start a fresh ring when the date changes (for example when the tab
    stays open past midnight). */
 function resetDailyIfNeeded() {
-    if (daily.date === todayKey()) return false;
-    daily = { date: todayKey(), xp: 0, done: false };
-    saveDaily();
+    const today = todayKey();
+    const saved = readDaily(state.daily);
+    if (saved && saved.date === today) {
+        state.daily = saved;
+        return false;
+    }
+    state.daily = { date: today, xp: 0, done: false };
+    persistStateLocally();
     return true;
 }
 
@@ -124,11 +144,12 @@ function renderDaily() {
     const count = document.getElementById('dailyCount');
     const pill = document.getElementById('dailyPill');
     if (!fill || !count || !pill) return;
-    const shown = Math.min(daily.xp, DAILY_GOAL);
+    const d = readDaily(state.daily) || { date: todayKey(), xp: 0, done: false };
+    const shown = Math.min(d.xp, DAILY_GOAL);
     fill.style.strokeDashoffset = (DAILY_RING_LEN * (1 - shown / DAILY_GOAL)).toFixed(2);
-    count.textContent = daily.done ? 'done!' : shown + '/' + DAILY_GOAL;
-    pill.classList.toggle('done', daily.done);
-    pill.title = daily.done
+    count.textContent = d.done ? 'done!' : shown + '/' + DAILY_GOAL;
+    pill.classList.toggle('done', d.done);
+    pill.title = d.done
         ? 'Daily goal met — +' + DAILY_REWARD + ' gems. Come back tomorrow!'
         : shown + ' of ' + DAILY_GOAL + ' XP today · +' + DAILY_REWARD + ' gems at the goal';
 }
@@ -137,12 +158,11 @@ function renderDaily() {
    so the caller can celebrate and save the gem reward. */
 function addDailyXP(amount) {
     resetDailyIfNeeded();
-    if (daily.done) return false;
-    daily.xp += amount;
-    saveDaily();
-    if (daily.xp >= DAILY_GOAL) {
-        daily.done = true;
-        saveDaily();
+    const d = state.daily;
+    if (d.done) return false;
+    d.xp += amount;
+    if (d.xp >= DAILY_GOAL) {
+        d.done = true;
         state.gems += DAILY_REWARD;
         return true;
     }
@@ -982,6 +1002,7 @@ function updateCartCount(newCount) { cartCountElement.textContent = newCount; }
 function addToCart() { updateCartCount(parseInt(cartCountElement.textContent || '0', 10) + 1); }
 
 /* ---------- Init ---------- */
+adoptLegacyDaily();
 normalizeHearts();
 const heartsHealedOnLoad = refillHearts();
 hydrateIcons();

@@ -15,7 +15,9 @@
 export const COURSE_IDS = ['python', 'webdev', 'robotics', 'scratch', 'ai'];
 
 const ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,39}$/;
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_LESSONS = 500;
+const DAILY_GOAL = 30;
 
 function clampInt(value, min, max, fallback) {
     const n = Math.floor(Number(value));
@@ -56,6 +58,18 @@ export function sanitizeScores(raw) {
     return scores;
 }
 
+/* { date: 'YYYY-MM-DD', xp, done } — today's daily goal. The date is
+   checked, not trusted to be today: the page starts a fresh ring when
+   the local date moves on. A missing or junk record becomes empty. */
+export function sanitizeDaily(raw) {
+    const source = (raw && typeof raw === 'object') ? raw : {};
+    const date = typeof source.date === 'string' && DATE_PATTERN.test(source.date)
+        ? source.date : '';
+    if (!date) return { date: '', xp: 0, done: false };
+    const xp = clampInt(source.xp, 0, 100000, 0);
+    return { date, xp, done: source.done === true || xp >= DAILY_GOAL };
+}
+
 export function sanitizeState(raw, options) {
     const source = (raw && typeof raw === 'object') ? raw : {};
     const trusted = !!(options && options.trusted);
@@ -82,6 +96,7 @@ export function sanitizeState(raw, options) {
         streak: clampInt(source.streak, 0, 10000, 0),
         lastActive: typeof source.lastActive === 'string' && source.lastActive.length <= 40
             ? source.lastActive : null,
+        daily: sanitizeDaily(source.daily),
         completed: {},
     };
 
