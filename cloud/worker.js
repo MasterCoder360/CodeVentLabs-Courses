@@ -77,7 +77,7 @@ import { handleOauthStart, handleOauthCallback, providerStatus } from './lib/oau
 import { handleAdminOverview, handleAdminGrant, handleAdminUsers, handleAdminPrune } from './lib/admin.js';
 import { mailConfigured, siteUrl } from './lib/mail.js';
 
-const VERSION = '7';
+const VERSION = '8';
 
 async function handleSaveProgress(request, env) {
     const session = await currentSession(request, env);

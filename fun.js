@@ -447,16 +447,21 @@
     }
 
     /* The daily goal was just met: a short chime, a small paper burst
-       and a bounce of the ring in the stats bar. */
-    function goal() {
+       and a bounce of the ring in the stats bar. When the goal streak
+       pays a bonus, say so with a small float near the ring. */
+    function goal(result) {
+        const bonus = result && result.bonus ? Math.round(result.bonus) : 0;
         play('chest');
-        celebrate(0.5);
+        celebrate(bonus ? 0.7 : 0.5);
         const pill = document.getElementById('dailyPill');
         if (pill && !REDUCED) {
             pill.classList.remove('just-met');
             void pill.offsetWidth;
             pill.classList.add('just-met');
             window.setTimeout(() => pill.classList.remove('just-met'), 2600);
+        }
+        if (bonus) {
+            floatReward(pill, '+' + bonus + ' gems streak bonus');
         }
     }
 

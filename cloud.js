@@ -77,17 +77,19 @@ const CLOUD = (() => {
 
     /* The daily goal follows the account: the later date wins, and on the
        same date the higher XP count and the reward flag are kept, so two
-       devices never lose today's progress or pay the reward twice. */
+       devices never lose today's progress or pay the reward twice. The
+       goal streak follows the same rule. */
     function mergeDaily(a, b) {
         const clean = (d) => {
             if (!d || typeof d !== 'object') return null;
             if (typeof d.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(d.date)) return null;
             const xp = Math.max(0, Math.floor(Number(d.xp) || 0));
-            return { date: d.date, xp, done: d.done === true };
+            const streak = Math.min(10000, Math.max(0, Math.floor(Number(d.streak) || 0)));
+            return { date: d.date, xp, done: d.done === true, streak };
         };
         const localD = clean(a);
         const remoteD = clean(b);
-        if (!localD) return remoteD || { date: '', xp: 0, done: false };
+        if (!localD) return remoteD || { date: '', xp: 0, done: false, streak: 0 };
         if (!remoteD) return localD;
         if (localD.date > remoteD.date) return localD;
         if (remoteD.date > localD.date) return remoteD;
@@ -95,6 +97,7 @@ const CLOUD = (() => {
             date: localD.date,
             xp: Math.max(localD.xp, remoteD.xp),
             done: localD.done || remoteD.done,
+            streak: Math.max(localD.streak, remoteD.streak),
         };
     }
 
@@ -109,7 +112,7 @@ const CLOUD = (() => {
             course: 'python', xp: 0, gems: 500, hearts: 5, heartsAt: 0,
             streak: 0, lastActive: null, completed: {}, adminAt: 0,
             unlocked: [], scores: {}, paid: false, paidAt: 0,
-            daily: { date: '', xp: 0, done: false },
+            daily: { date: '', xp: 0, done: false, streak: 0 },
         }, remote || {});
         if (!local) return base;
 

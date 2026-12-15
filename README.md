@@ -25,8 +25,8 @@ The site stays static; only accounts and progress live in the cloud.
 - `GET /api/config` reports which extras (mail, providers) this deployment has configured; the page uses it to hide buttons that would not work
 - Passwords are stored as salted PBKDF2-SHA256 hashes (the platform caps this at 100,000 iterations); the browser only holds an opaque 60-day session token, and the database stores its SHA-256
 - CORS allows exactly `https://courses.labs.cosmospark.org` plus localhost ports for development
-- Progress documents are clamped and whitelisted server-side, so only known course/lesson ids, sane counters and today's daily goal are stored
-- Signing in merges guest progress from the device (union of finished lessons, best of the counters, later date and higher XP for the daily goal) and pushes the result
+- Progress documents are clamped and whitelisted server-side, so only known course/lesson ids, sane counters and today's daily goal and goal streak are stored
+- Signing in merges guest progress from the device (union of finished lessons, best of the counters, later date and higher XP or streak for the daily goal) and pushes the result
 - Local development: `wrangler dev` with a D1 binding named `DB`
 - Moving to another server only means changing `CLOUD_API` in `cloud.js`
 

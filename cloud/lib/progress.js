@@ -58,16 +58,22 @@ export function sanitizeScores(raw) {
     return scores;
 }
 
-/* { date: 'YYYY-MM-DD', xp, done } — today's daily goal. The date is
-   checked, not trusted to be today: the page starts a fresh ring when
-   the local date moves on. A missing or junk record becomes empty. */
+/* { date: 'YYYY-MM-DD', xp, done, streak } — today's daily goal and the
+   goal streak (days in a row the goal was met). The date is checked, not
+   trusted to be today: the page starts a fresh ring when the local date
+   moves on. A missing or junk record becomes empty. */
 export function sanitizeDaily(raw) {
     const source = (raw && typeof raw === 'object') ? raw : {};
     const date = typeof source.date === 'string' && DATE_PATTERN.test(source.date)
         ? source.date : '';
-    if (!date) return { date: '', xp: 0, done: false };
+    if (!date) return { date: '', xp: 0, done: false, streak: 0 };
     const xp = clampInt(source.xp, 0, 100000, 0);
-    return { date, xp, done: source.done === true || xp >= DAILY_GOAL };
+    return {
+        date,
+        xp,
+        done: source.done === true || xp >= DAILY_GOAL,
+        streak: clampInt(source.streak, 0, 10000, 0),
+    };
 }
 
 export function sanitizeState(raw, options) {

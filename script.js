@@ -54,7 +54,7 @@ const DEFAULT_STATE = {
     streak: 0,
     lastActive: null,      // ISO date string of last completed lesson
     completed: {},         // { courseId: [lessonId, ...] }
-    daily: { date: '', xp: 0, done: false },  // today's daily goal, synced with the account
+    daily: { date: '', xp: 0, done: false, streak: 0 },  // today's daily goal and goal streak, synced with the account
 };
 
 function loadState() {
@@ -84,19 +84,30 @@ let state = loadState();
 
 /* ---------- Daily goal ----------
    A small target for the day: 30 XP fills the ring in the stats bar,
-   and +10 gems is the reward for reaching it. The record lives in the
-   progress object (state.daily), so it travels with the signed-in
-   account and is saved on this device for guests. A new day starts a
-   fresh ring. */
+   and +10 gems is the reward for reaching it. Reach it on several days
+   in a row and every third day adds a bonus of +25 gems. The record
+   lives in the progress object (state.daily), so it travels with the
+   signed-in account and is saved on this device for guests. A new day
+   starts a fresh ring and keeps the streak while the run goes on. */
 const DAILY_KEY = 'cvl_daily_goal_v1';   // old device-only copy, moved into state
 const DAILY_GOAL = 30;
 const DAILY_REWARD = 10;
+const DAILY_STREAK_EVERY = 3;            // every third day in a row pays a bonus
+const DAILY_STREAK_BONUS = 25;
 
-function todayKey() {
-    const d = new Date();
+function dateKey(d) {
     return d.getFullYear() + '-'
         + String(d.getMonth() + 1).padStart(2, '0') + '-'
         + String(d.getDate()).padStart(2, '0');
+}
+
+function todayKey() {
+    return dateKey(new Date());
+}
+
+function yesterdayKey() {
+    const now = new Date();
+    return dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
 }
 
 /* Read a saved daily record as-is (any date), or null when it is junk. */
@@ -104,7 +115,8 @@ function readDaily(raw) {
     if (!raw || typeof raw !== 'object') return null;
     if (typeof raw.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(raw.date)) return null;
     const xp = Math.max(0, Math.floor(Number(raw.xp) || 0));
-    return { date: raw.date, xp, done: raw.done === true || xp >= DAILY_GOAL };
+    const streak = Math.min(10000, Math.max(0, Math.floor(Number(raw.streak) || 0)));
+    return { date: raw.date, xp, done: raw.done === true || xp >= DAILY_GOAL, streak };
 }
 
 /* Copy today's record from the old device-only key, if there is one. */
@@ -123,7 +135,8 @@ function adoptLegacyDaily() {
 }
 
 /* Start a fresh ring when the date changes (for example when the tab
-   stays open past midnight). */
+   stays open past midnight). The goal streak carries over only when
+   yesterday's goal was met. */
 function resetDailyIfNeeded() {
     const today = todayKey();
     const saved = readDaily(state.daily);
@@ -131,7 +144,8 @@ function resetDailyIfNeeded() {
         state.daily = saved;
         return false;
     }
-    state.daily = { date: today, xp: 0, done: false };
+    const carry = (saved && saved.done && saved.date === yesterdayKey()) ? saved.streak : 0;
+    state.daily = { date: today, xp: 0, done: false, streak: carry };
     persistStateLocally();
     return true;
 }
@@ -144,7 +158,7 @@ function renderDaily() {
     const count = document.getElementById('dailyCount');
     const pill = document.getElementById('dailyPill');
     if (!fill || !count || !pill) return;
-    const d = readDaily(state.daily) || { date: todayKey(), xp: 0, done: false };
+    const d = readDaily(state.daily) || { date: todayKey(), xp: 0, done: false, streak: 0 };
     const shown = Math.min(d.xp, DAILY_GOAL);
     fill.style.strokeDashoffset = (DAILY_RING_LEN * (1 - shown / DAILY_GOAL)).toFixed(2);
     count.textContent = d.done ? 'done!' : shown + '/' + DAILY_GOAL;
@@ -152,21 +166,40 @@ function renderDaily() {
     pill.title = d.done
         ? 'Daily goal met — +' + DAILY_REWARD + ' gems. Come back tomorrow!'
         : shown + ' of ' + DAILY_GOAL + ' XP today · +' + DAILY_REWARD + ' gems at the goal';
+    const streakEl = document.getElementById('dailyStreak');
+    if (streakEl) {
+        streakEl.hidden = !(d.streak > 0);
+        if (d.streak > 0) {
+            streakEl.textContent = '\uD83D\uDD25 ' + d.streak;
+            const toBonus = DAILY_STREAK_EVERY - (d.streak % DAILY_STREAK_EVERY);
+            streakEl.title = d.streak + (d.streak === 1 ? ' day' : ' days') + ' in a row with the goal'
+                + (d.done && toBonus === DAILY_STREAK_EVERY
+                    ? ' · next bonus in ' + DAILY_STREAK_EVERY + ' days'
+                    : ' · +' + DAILY_STREAK_BONUS + ' gems bonus every ' + DAILY_STREAK_EVERY + ' days in a row');
+        }
+    }
 }
 
-/* Add XP to today's ring. Returns true on the step that meets the goal,
-   so the caller can celebrate and save the gem reward. */
+/* Add XP to today's ring. Returns null until the goal is met; on the
+   step that meets it, returns { streak, bonus } so the caller can
+   celebrate and save the gem reward. */
 function addDailyXP(amount) {
     resetDailyIfNeeded();
     const d = state.daily;
-    if (d.done) return false;
+    if (d.done) return null;
     d.xp += amount;
     if (d.xp >= DAILY_GOAL) {
         d.done = true;
+        d.streak = (d.streak || 0) + 1;
         state.gems += DAILY_REWARD;
-        return true;
+        let bonus = 0;
+        if (d.streak % DAILY_STREAK_EVERY === 0) {
+            bonus = DAILY_STREAK_BONUS;
+            state.gems += bonus;
+        }
+        return { streak: d.streak, bonus };
     }
-    return false;
+    return null;
 }
 
 /* ---------- Hearts ----------
@@ -580,7 +613,7 @@ document.getElementById('lessonModalStart').addEventListener('click', () => {
 
     const list = state.completed[state.course] || (state.completed[state.course] = []);
     const fresh = !list.includes(id);
-    let goalMet = false;
+    let goalMet = null;
     if (fresh) {
         const gain = isChest ? 5 : 10;
         list.push(id);
@@ -595,7 +628,7 @@ document.getElementById('lessonModalStart').addEventListener('click', () => {
     renderStats();
     renderPath();
     if (fresh && window.Fun) Fun.reward(isChest ? 'chest' : 'node');
-    if (goalMet && window.Fun && Fun.goal) Fun.goal();
+    if (goalMet && window.Fun && Fun.goal) Fun.goal(goalMet);
 });
 
 nodes.forEach(n => n.addEventListener('click', () => onNodeClick(n)));
@@ -944,7 +977,7 @@ function finishLesson() {
     renderPlayer();
     mascotCheer(run.mistakes === 0 ? 'Bravo! Perfect run!' : 'Bravo!', 'pose');
     if (window.Fun) Fun.finish(run);
-    if (goalMet && window.Fun && Fun.goal) Fun.goal();
+    if (goalMet && window.Fun && Fun.goal) Fun.goal(goalMet);
 
     // Guests are invited to save this progress to an account.
     if (!state.user) openModal(authModal);
