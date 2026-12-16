@@ -12,7 +12,7 @@ Duolingo-style course map for CodeVent Labs (CosmosPark). Static site, deployabl
 - `admin.html`, `admin.js`, `admin.css` — owner-only dashboard (accounts and course progress)
 - `live.html`, `live.js`, `live.css` — the student's side of a Live Quiz
 - `style.css` — CodeVent Labs design language + Duolingo palette
-- `cloud/` — the accounts & progress API (Cloudflare Worker + D1): `worker.js`, `deploy.json`, `schema.sql`, `test-api.mjs`, and `lib/` (`http`, `db`, `crypto`, `session`, `validate`, `mail`, `auth`, `tokens`, `oauth`, `admin`, `progress`, `edu`, `live`, `messages`, `assignments`)
+- `cloud/` — the accounts & progress API (Cloudflare Worker + D1): `worker.js`, `deploy.json`, `schema.sql`, `test-api.mjs`, and `lib/` (`http`, `db`, `crypto`, `session`, `validate`, `mail`, `auth`, `tokens`, `oauth`, `admin`, `progress`, `edu`, `live`, `messages`, `assignments`, `announcements`)
 - `CNAME` — points to `courses.labs.cosmospark.org`
 
 ## Accounts & cloud progress
@@ -102,11 +102,23 @@ A teacher account can hold up to 20 classes. Each one has its own name, join cod
 A teacher gives a class a set of lessons to finish by a date. Each assignment belongs to one class; the students in that class see it on `account.html` and the teacher sees every student's progress on `teacher.html`.
 
 - **Give one:** on `teacher.html`, type a title, optional instructions and optional due date, pick the lessons, then **GIVE ASSIGNMENT**.
+- **Change one:** **EDIT** fills the form with the assignment's values; change them and press **SAVE CHANGES**. **CANCEL EDIT** leaves the form.
 - **Student view:** the **Assignments** card on `account.html` shows the due date, the lessons, which ones are done and a progress bar. The card turns green when all lessons are done.
-- **Teacher view:** each assignment shows each student's done count and `DONE` / `IN PROGRESS` / `NOT STARTED`. **DELETE** removes the assignment for the whole class.
+- **Note or link:** when every lesson is done, the student can add a short note (up to 300 characters) and a web link (up to 400 characters) and press **SAVE NOTE**. Only the server's check of the finished lessons allows this; a save with both fields empty clears the note.
+- **Teacher view:** each assignment shows each student's done count, `DONE` / `IN PROGRESS` / `NOT STARTED`, and the student's note and link (a clickable web address) when they finished. **DELETE** removes the assignment and its notes for the whole class.
 - Progress comes from the lessons the student finished in the normal course; the browser cannot mark an assignment done. Due dates end at 23:59 local time on the chosen day.
-- API: `GET /api/teacher/assignments?classId=…`, `POST /api/teacher/assignments`, `POST /api/teacher/assignments/delete`, `GET /api/assignments`.
+- API: `GET /api/teacher/assignments?classId=…`, `POST /api/teacher/assignments`, `POST /api/teacher/assignments/update`, `POST /api/teacher/assignments/delete`, `GET /api/assignments`, `POST /api/assignments/note`.
 - Limits: title 80 characters, instructions 600 characters, 1–20 lessons per assignment, up to 200 assignments per class.
+
+### Class announcements
+A teacher posts a short message to one class. Every student in that class sees it in the **Class announcements** card on `account.html`, with the teacher's name and the date.
+
+- On `teacher.html`, type the message (up to 300 characters) and press **POST ANNOUNCEMENT**. **DELETE** removes it for the whole class.
+- API: `GET /api/teacher/announcements?classId=…`, `POST /api/teacher/announcements`, `POST /api/teacher/announcements/delete`, `GET /api/announcements`.
+- Limit: up to 100 announcements per class; a student sees the newest 30.
+
+### Export class progress (CSV)
+**EXPORT CSV** on the Students card downloads one spreadsheet file for the selected class. Each row is one student: name, email, lessons finished, accuracy, XP, day streak, last active, assignments done, and the student's assignment notes and links.
 
 ### Live Quiz
 A Kahoot-style class game. The teacher starts it from `teacher.html`; students open `live.html`, type the code and their name, and answer on their own device.

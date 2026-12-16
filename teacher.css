@@ -243,6 +243,85 @@
 .assign-state.part { background: #D7F0FF; color: #1899D6; }
 .assign-state.ok { background: #D7FFB8; color: #4B8C00; }
 
+.assign-actions { display: flex; gap: 6px; flex: none; }
+.assign-edit { color: #1CB0F6; }
+.assign-student {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+}
+.assign-student-line { display: flex; align-items: center; gap: 10px; }
+.assign-student-note {
+    background: #F7FCFF;
+    border: 2px solid #D7F0FF;
+    border-radius: 10px;
+    padding: 8px 10px;
+    margin-left: 2px;
+}
+.assign-note-text {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #3C3C3C;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+.assign-note-link {
+    display: inline-block;
+    margin-top: 4px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #1CB0F6;
+    word-break: break-all;
+}
+
+/* ---------- Class announcements ---------- */
+.announce-card { border-color: #FFE3D1; background: #FFF9F5; }
+.announce-field { margin-top: 4px; }
+.announce-field textarea {
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.5;
+    padding: 10px 12px;
+    border: 2px solid #E5E5E5;
+    border-radius: 12px;
+    background: #fff;
+    color: #3C3C3C;
+    resize: vertical;
+    min-height: 64px;
+}
+.announce-field textarea:focus { outline: 2px solid #1CB0F6; outline-offset: 1px; }
+.announce-item {
+    border: 2px solid #E5E5E5;
+    border-radius: 16px;
+    padding: 14px 16px;
+    margin-top: 12px;
+    background: #fff;
+}
+.announce-item-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+}
+.announce-body {
+    flex: 1;
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
+    color: #3C3C3C;
+    white-space: pre-wrap;
+    word-break: break-word;
+    min-width: 0;
+}
+.announce-del { flex: none; }
+.announce-date { margin: 6px 0 0; font-size: 12px; font-weight: 700; color: #AFAFAF; }
+.student-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 600px) {
+    .student-actions { width: 100%; }
+    .student-actions .admin-refresh { flex: 1 1 140px; width: auto; }
+}
+
 /* ---------- Classes, leaderboard and Live Quiz ---------- */
 .class-row {
     display: flex;

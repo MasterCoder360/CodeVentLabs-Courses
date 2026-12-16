@@ -266,6 +266,10 @@ const CLOUD = (() => {
             return request('/api/teacher/assignments', { method: 'POST', body: payload });
         },
 
+        async updateAssignment(payload) {
+            return request('/api/teacher/assignments/update', { method: 'POST', body: payload });
+        },
+
         async deleteAssignment(assignmentId) {
             return request('/api/teacher/assignments/delete', {
                 method: 'POST',
@@ -276,6 +280,38 @@ const CLOUD = (() => {
         /* The signed-in student's assignments for their class. */
         async myAssignments() {
             return request('/api/assignments');
+        },
+
+        /* A student's short note and link for one finished assignment. */
+        async saveAssignmentNote(assignmentId, note, link) {
+            return request('/api/assignments/note', {
+                method: 'POST',
+                body: { assignmentId, note, link },
+            });
+        },
+
+        /* ---------- Class announcements ---------- */
+        async teacherAnnouncements(classId) {
+            const query = classId ? '?classId=' + encodeURIComponent(classId) : '';
+            return request('/api/teacher/announcements' + query);
+        },
+
+        async createAnnouncement(classId, body) {
+            return request('/api/teacher/announcements', {
+                method: 'POST',
+                body: { classId, body },
+            });
+        },
+
+        async deleteAnnouncement(announcementId) {
+            return request('/api/teacher/announcements/delete', {
+                method: 'POST',
+                body: { announcementId },
+            });
+        },
+
+        async myAnnouncements() {
+            return request('/api/announcements');
         },
 
         async teacherUnlock(studentId, lessonId, locked) {

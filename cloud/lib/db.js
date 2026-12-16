@@ -153,6 +153,27 @@ export function ensureSchema(env) {
                     created_at INTEGER NOT NULL
                 )`),
                 env.DB.prepare('CREATE INDEX IF NOT EXISTS assignments_class ON assignments (class_id, created_at)'),
+
+                /* A student's short note and link for one finished
+                   assignment. One row per student and assignment. */
+                env.DB.prepare(`CREATE TABLE IF NOT EXISTS assignment_notes (
+                    assignment_id TEXT NOT NULL,
+                    student_id    TEXT NOT NULL,
+                    note          TEXT NOT NULL DEFAULT '',
+                    link          TEXT NOT NULL DEFAULT '',
+                    updated_at    INTEGER NOT NULL,
+                    PRIMARY KEY (assignment_id, student_id)
+                )`),
+
+                /* Announcements: a teacher's short message to one class. */
+                env.DB.prepare(`CREATE TABLE IF NOT EXISTS announcements (
+                    id         TEXT PRIMARY KEY,
+                    teacher_id TEXT NOT NULL,
+                    class_id   TEXT NOT NULL,
+                    body       TEXT NOT NULL,
+                    created_at INTEGER NOT NULL
+                )`),
+                env.DB.prepare('CREATE INDEX IF NOT EXISTS announcements_class ON announcements (class_id, created_at)'),
             ]);
         })().catch(err => {
             schemaPromise = null;          // let the next request retry

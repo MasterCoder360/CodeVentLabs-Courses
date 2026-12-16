@@ -10,9 +10,9 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
     <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="account.css?v=2">
+    <link rel="stylesheet" href="account.css?v=3">
     <link rel="stylesheet" href="admin.css?v=4">
-    <link rel="stylesheet" href="teacher.css?v=3">
+    <link rel="stylesheet" href="teacher.css?v=4">
 </head>
 <body class="courses-page account-page admin-page teacher-page">
 
@@ -126,15 +126,20 @@
                 </p>
             </div>
 
-            <div class="account-card>
+            <div class="account-card">
                 <div class="admin-bar">
                     <div>
                         <h2 class="card-title">Students</h2>
                         <p class="admin-sub" id="studentCount"></p>
                     </div>
-                    <button type="button" class="btn-secondary admin-refresh" id="teacherRefresh">
-                        <span data-icon="refresh-cw"></span> REFRESH
-                    </button>
+                    <div class="student-actions">
+                        <button type="button" class="btn-secondary admin-refresh" id="teacherExport">
+                            <span data-icon="package"></span> EXPORT CSV
+                        </button>
+                        <button type="button" class="btn-secondary admin-refresh" id="teacherRefresh">
+                            <span data-icon="refresh-cw"></span> REFRESH
+                        </button>
+                    </div>
                 </div>
 
                 <div id="studentList"></div>
@@ -171,12 +176,34 @@
                     <div class="assign-picker" id="assignPicker"></div>
                     <div class="live-actions">
                         <button type="button" class="btn-primary" id="assignCreate">GIVE ASSIGNMENT</button>
+                        <button type="button" class="btn-secondary" id="assignCancel" hidden>CANCEL EDIT</button>
                     </div>
                 </div>
 
                 <div id="assignList"></div>
                 <p class="admin-empty" id="assignEmpty" hidden>
                     No assignments in this class yet.
+                </p>
+            </div>
+
+            <!-- ===== CLASS ANNOUNCEMENTS ===== -->
+            <div class="account-card announce-card">
+                <div class="admin-bar">
+                    <div>
+                        <h2 class="card-title">Class announcements</h2>
+                        <p class="admin-sub">Send a short message to every student in this class. They see it on their account page.</p>
+                    </div>
+                </div>
+                <div class="live-field announce-field">
+                    <label for="announceBody">Message</label>
+                    <textarea id="announceBody" maxlength="300" rows="2" placeholder="Quiz on Friday. Bring your notebook."></textarea>
+                </div>
+                <div class="live-actions">
+                    <button type="button" class="btn-primary" id="announceSend">POST ANNOUNCEMENT</button>
+                </div>
+                <div id="announceList"></div>
+                <p class="admin-empty" id="announceEmpty" hidden>
+                    No announcements in this class yet.
                 </p>
             </div>
 
@@ -279,7 +306,7 @@
     <script src="lessons-units-4.js"></script>
     <script src="lessons-units-5.js"></script>
     <script src="lessons-units-6.js"></script>
-    <script src="cloud.js?v=8"></script>
-    <script src="teacher.js?v=2"></script>
+    <script src="cloud.js?v=9"></script>
+    <script src="teacher.js?v=3"></script>
 </body>
 </html>

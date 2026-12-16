@@ -39,8 +39,15 @@ const assignDue = document.getElementById('assignDue');
 const assignNotes = document.getElementById('assignNotes');
 const assignPicker = document.getElementById('assignPicker');
 const assignCreate = document.getElementById('assignCreate');
+const assignCancel = document.getElementById('assignCancel');
 const assignList = document.getElementById('assignList');
 const assignEmpty = document.getElementById('assignEmpty');
+
+const announceBody = document.getElementById('announceBody');
+const announceSend = document.getElementById('announceSend');
+const announceList = document.getElementById('announceList');
+const announceEmpty = document.getElementById('announceEmpty');
+const exportBtn = document.getElementById('teacherExport');
 
 const quizUnit = document.getElementById('quizUnit');
 const quizTitle = document.getElementById('quizTitle');
@@ -73,8 +80,11 @@ const liveClose = document.getElementById('liveClose');
 const UNITS = 6;
 let classes = [];
 let classId = '';
+let classLabel = 'class';
 let students = [];
 let busy = false;
+let editingId = null;
+let lastAssignments = [];
 
 /* ---------- Classes ---------- */
 function unitOptions() {
@@ -363,6 +373,7 @@ function showPanel(data) {
     fillClassSelect();
 
     const chosen = classes.find(row => row.id === classId) || classes[0] || null;
+    classLabel = (chosen && chosen.name) || data.className || 'class';
     showCode(chosen);
     codeRefresh.hidden = !chosen;
 
@@ -400,6 +411,7 @@ async function load() {
         await loadLeaderboard();
         assignEmpty.textContent = 'No assignments in this class yet.';
         await loadAssignments();
+        await loadAnnouncements();
     } catch (err) {
         if (err.status === 401) {
             CLOUD.forget();
@@ -504,10 +516,16 @@ function renderAssignments(rows) {
         info.appendChild(due);
         top.appendChild(info);
 
+        const actions = el('div', 'assign-actions');
+        const edit = el('button', 'grant-btn assign-edit', 'EDIT');
+        edit.type = 'button';
+        edit.addEventListener('click', () => startEditAssignment(row));
+        actions.appendChild(edit);
         const remove = el('button', 'grant-btn assign-del', 'DELETE');
         remove.type = 'button';
         remove.addEventListener('click', () => deleteAssignment(row.id, remove));
-        top.appendChild(remove);
+        actions.appendChild(remove);
+        top.appendChild(actions);
         card.appendChild(top);
 
         if (row.notes) card.appendChild(el('p', 'assign-notes', row.notes));
@@ -527,12 +545,27 @@ function renderAssignments(rows) {
             const list = el('ul', 'assign-students');
             (row.students || []).forEach(student => {
                 const item = el('li', 'assign-student');
-                item.appendChild(el('span', 'assign-student-name', student.name));
-                item.appendChild(el('span', 'assign-student-count', student.done + '/' + student.total));
+                const line = el('div', 'assign-student-line');
+                line.appendChild(el('span', 'assign-student-name', student.name));
+                line.appendChild(el('span', 'assign-student-count', student.done + '/' + student.total));
                 const state = student.complete ? 'DONE' : student.done > 0 ? 'IN PROGRESS' : 'NOT STARTED';
                 const chip = el('span', 'assign-state '
                     + (student.complete ? 'ok' : student.done > 0 ? 'part' : 'none'), state);
-                item.appendChild(chip);
+                line.appendChild(chip);
+                item.appendChild(line);
+
+                if (student.complete && (student.note || student.link)) {
+                    const noteBox = el('div', 'assign-student-note');
+                    if (student.note) noteBox.appendChild(el('p', 'assign-note-text', student.note));
+                    if (student.link) {
+                        const anchor = el('a', 'assign-note-link', student.link);
+                        anchor.href = student.link;
+                        anchor.target = '_blank';
+                        anchor.rel = 'noopener noreferrer';
+                        noteBox.appendChild(anchor);
+                    }
+                    item.appendChild(noteBox);
+                }
                 list.appendChild(item);
             });
             card.appendChild(list);
@@ -545,12 +578,148 @@ function renderAssignments(rows) {
 async function loadAssignments() {
     try {
         const data = await CLOUD.teacherAssignments(classId);
-        renderAssignments(Array.isArray(data.assignments) ? data.assignments : []);
+        lastAssignments = Array.isArray(data.assignments) ? data.assignments : [];
+        renderAssignments(lastAssignments);
     } catch (err) {
+        lastAssignments = [];
         renderAssignments([]);
         assignEmpty.textContent = err.message || 'Could not load the assignments.';
         assignEmpty.hidden = false;
     }
+}
+
+/* ---------- Edit an assignment ---------- */
+function dateInputValue(ms) {
+    if (!ms) return '';
+    const date = new Date(ms);
+    const pad = n => String(n).padStart(2, '0');
+    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
+}
+
+function resetAssignForm() {
+    editingId = null;
+    assignTitle.value = '';
+    assignDue.value = '';
+    assignNotes.value = '';
+    assignCreate.textContent = 'GIVE ASSIGNMENT';
+    assignCancel.hidden = true;
+    renderAssignPicker();
+}
+
+function startEditAssignment(row) {
+    editingId = row.id;
+    assignTitle.value = row.title || '';
+    assignDue.value = dateInputValue(row.dueAt);
+    assignNotes.value = row.notes || '';
+    renderAssignPicker();
+    const picked = row.lessonIds || [];
+    assignPicker.querySelectorAll('.assign-lesson').forEach(input => {
+        input.checked = picked.includes(input.value);
+    });
+    const details = assignPicker.querySelector('details');
+    if (details && picked.length) details.open = true;
+    updateAssignChosen();
+    assignCreate.textContent = 'SAVE CHANGES';
+    assignCancel.hidden = false;
+    assignTitle.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    assignTitle.focus();
+}
+
+/* ---------- Class announcements ---------- */
+function renderAnnouncements(rows) {
+    announceList.innerHTML = '';
+    announceEmpty.hidden = rows.length > 0;
+    rows.forEach(row => {
+        const item = el('article', 'announce-item');
+        const top = el('div', 'announce-item-top');
+        const body = el('p', 'announce-body', row.body);
+        top.appendChild(body);
+        const remove = el('button', 'grant-btn announce-del', 'DELETE');
+        remove.type = 'button';
+        remove.addEventListener('click', () => deleteAnnouncement(row.id, remove));
+        top.appendChild(remove);
+        item.appendChild(top);
+        item.appendChild(el('p', 'announce-date', formatDate(row.createdAt)));
+        announceList.appendChild(item);
+    });
+}
+
+async function loadAnnouncements() {
+    try {
+        const data = await CLOUD.teacherAnnouncements(classId);
+        renderAnnouncements(Array.isArray(data.announcements) ? data.announcements : []);
+    } catch (err) {
+        renderAnnouncements([]);
+        announceEmpty.textContent = err.message || 'Could not load the announcements.';
+        announceEmpty.hidden = false;
+    }
+}
+
+async function deleteAnnouncement(announcementId, button) {
+    if (busy) return;
+    if (!confirm('Delete this announcement for the whole class?')) return;
+    busy = true;
+    hideError();
+    button.disabled = true;
+    try {
+        await CLOUD.deleteAnnouncement(announcementId);
+        announceEmpty.textContent = 'No announcements in this class yet.';
+        await loadAnnouncements();
+    } catch (err) {
+        showError(err.message || 'Could not delete that announcement.');
+        button.disabled = false;
+    } finally {
+        busy = false;
+    }
+}
+
+/* ---------- Export the class as a CSV file ---------- */
+function csvCell(value) {
+    const text = String(value === undefined || value === null ? '' : value);
+    return /[",\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+}
+
+function exportCsv() {
+    if (!students.length) {
+        showError('There are no students to export yet.');
+        return;
+    }
+    hideError();
+    const header = ['Name', 'Email', 'Lessons finished', 'Accuracy %', 'XP',
+        'Day streak', 'Last active', 'Assignments done', 'Assignment notes'];
+    const lines = [header.map(csvCell).join(',')];
+    students.forEach(student => {
+        let done = 0;
+        const notes = [];
+        lastAssignments.forEach(row => {
+            const entry = (row.students || []).find(item => item.id === student.id);
+            if (!entry) return;
+            if (entry.complete) done++;
+            if (entry.complete && (entry.note || entry.link)) {
+                notes.push(row.title + ': ' + [entry.note, entry.link].filter(Boolean).join(' '));
+            }
+        });
+        lines.push([
+            student.name || 'Student',
+            student.email || '',
+            student.lessons || 0,
+            student.accuracy === null ? '' : student.accuracy,
+            student.xp || 0,
+            student.streak || 0,
+            student.lastActive || '',
+            done + ' of ' + lastAssignments.length,
+            notes.join(' | '),
+        ].map(csvCell).join(','));
+    });
+    const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = String(classLabel || 'class').replace(/[^a-z0-9_-]+/gi, '-').toLowerCase() + '-progress.csv';
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function dueTimestamp(value) {
@@ -801,6 +970,9 @@ function clearOwnForm() {
 refreshBtn.addEventListener('click', load);
 classSelect.addEventListener('change', () => {
     classId = classSelect.value;
+    hideError();
+    resetAssignForm();
+    announceEmpty.textContent = 'No announcements in this class yet.';
     load();
 });
 
@@ -902,7 +1074,7 @@ assignCreate.addEventListener('click', async () => {
         assignDue.focus();
         return;
     }
-    if (dueAt && dueAt < Date.now()) {
+    if (!editingId && dueAt && dueAt < Date.now()) {
         showError('Pick a due date from today on.');
         assignDue.focus();
         return;
@@ -911,17 +1083,19 @@ assignCreate.addEventListener('click', async () => {
     busy = true;
     assignCreate.disabled = true;
     try {
-        await CLOUD.createAssignment({
+        const payload = {
             classId,
             title,
             notes: assignNotes.value.trim(),
             lessonIds,
             dueAt,
-        });
-        assignTitle.value = '';
-        assignDue.value = '';
-        assignNotes.value = '';
-        renderAssignPicker();
+        };
+        if (editingId) {
+            await CLOUD.updateAssignment(Object.assign({ assignmentId: editingId }, payload));
+        } else {
+            await CLOUD.createAssignment(payload);
+        }
+        resetAssignForm();
         await loadAssignments();
     } catch (err) {
         showError(err.message || 'Could not give that assignment.');
@@ -930,6 +1104,37 @@ assignCreate.addEventListener('click', async () => {
         assignCreate.disabled = false;
     }
 });
+
+assignCancel.addEventListener('click', () => {
+    hideError();
+    resetAssignForm();
+});
+
+announceSend.addEventListener('click', async () => {
+    if (busy) return;
+    hideError();
+    const text = announceBody.value.trim();
+    if (!text) {
+        showError('Type a message first.');
+        announceBody.focus();
+        return;
+    }
+    busy = true;
+    announceSend.disabled = true;
+    try {
+        await CLOUD.createAnnouncement(classId, text);
+        announceBody.value = '';
+        announceEmpty.textContent = 'No announcements in this class yet.';
+        await loadAnnouncements();
+    } catch (err) {
+        showError(err.message || 'Could not post that announcement.');
+    } finally {
+        busy = false;
+        announceSend.disabled = false;
+    }
+});
+
+exportBtn.addEventListener('click', exportCsv);
 
 renderAssignPicker();
 fillQuizUnits();

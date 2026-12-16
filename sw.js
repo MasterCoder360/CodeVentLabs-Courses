@@ -14,7 +14,7 @@
    on activate.
    ============================================================ */
 
-const VERSION = 'v38';
+const VERSION = 'v39';
 const CACHE = `cvl-${VERSION}`;
 /* The Rive runtime comes from a CDN, so it needs its own cache: the
    app cache only holds files from this site. */
@@ -40,8 +40,8 @@ const PRECACHE = [
     'account.html',
     'admin.html',
     'teacher.html',
-    'teacher.css?v=3',
-    'teacher.js?v=2',
+    'teacher.css?v=4',
+    'teacher.js?v=3',
     'live.html',
     'live.css',
     'live.js',
@@ -62,7 +62,7 @@ const PRECACHE = [
     'city-visor.js?v=4',
     'visor.json',
     'paywall.css',
-    'account.css?v=2',
+    'account.css?v=3',
     'admin.css',
     'install.css',
     'icons.js',
@@ -72,9 +72,9 @@ const PRECACHE = [
     'lessons-units-4.js',
     'lessons-units-5.js',
     'lessons-units-6.js',
-    'cloud.js?v=8',
+    'cloud.js?v=9',
     'script.js?v=7',
-    'account.js?v=4',
+    'account.js?v=5',
     'admin.js?v=5',
     'admin.css?v=5',
     'pwa.js',

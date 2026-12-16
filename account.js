@@ -288,6 +288,84 @@ function assignmentDue(row) {
     return { text: 'Due ' + date, late: false };
 }
 
+/* The saved note line inside a finished assignment card. */
+function fillSavedNote(node, row) {
+    node.innerHTML = '';
+    const hasNote = !!(row.note || row.link);
+    node.hidden = !hasNote;
+    if (!hasNote) return;
+    node.appendChild(el('span', 'note-saved-label', 'Saved:'));
+    if (row.note) node.appendChild(el('span', 'note-saved-text', row.note));
+    if (row.link) {
+        const anchor = el('a', 'note-saved-link', 'Open your link');
+        anchor.href = row.link;
+        anchor.target = '_blank';
+        anchor.rel = 'noopener noreferrer';
+        node.appendChild(anchor);
+    }
+}
+
+/* A finished assignment lets the student add a short note or a link
+   for the teacher. The server checks that the work is done and saves it. */
+function assignmentNoteForm(row) {
+    const wrap = el('div', 'assignment-note');
+    wrap.appendChild(el('p', 'assignment-note-title',
+        'Finished? Add a short note or a link for your teacher.'));
+
+    const saved = el('p', 'note-saved');
+    fillSavedNote(saved, row);
+    wrap.appendChild(saved);
+
+    const note = document.createElement('textarea');
+    note.className = 'note-input';
+    note.maxLength = 300;
+    note.rows = 2;
+    note.placeholder = 'What did you learn, or what was hard? (optional)';
+    note.value = row.note || '';
+    wrap.appendChild(note);
+
+    const rowEl = el('div', 'note-row');
+    const link = document.createElement('input');
+    link.className = 'note-link';
+    link.type = 'url';
+    link.maxLength = 400;
+    link.placeholder = 'Link to your work (optional)';
+    link.value = row.link || '';
+    rowEl.appendChild(link);
+
+    const error = el('p', 'form-error note-error');
+    error.hidden = true;
+
+    const button = el('button', 'btn-secondary note-save', 'SAVE NOTE');
+    button.type = 'button';
+    button.addEventListener('click', async () => {
+        if (button.disabled) return;
+        error.hidden = true;
+        button.disabled = true;
+        button.textContent = 'SAVING…';
+        try {
+            const data = await CLOUD.saveAssignmentNote(
+                row.id, note.value.trim(), link.value.trim());
+            row.note = data.note || '';
+            row.link = data.link || '';
+            row.noteAt = data.updatedAt || 0;
+            note.value = row.note;
+            link.value = row.link;
+            fillSavedNote(saved, row);
+        } catch (err) {
+            error.textContent = err.message || 'Could not save your note.';
+            error.hidden = false;
+        } finally {
+            button.disabled = false;
+            button.textContent = 'SAVE NOTE';
+        }
+    });
+    rowEl.appendChild(button);
+    wrap.appendChild(rowEl);
+    wrap.appendChild(error);
+    return wrap;
+}
+
 function assignmentCard(row) {
     const card = el('article', 'assignment' + (row.done ? ' done' : ''));
     const head = el('div', 'assignment-head');
@@ -326,7 +404,45 @@ function assignmentCard(row) {
     fill.style.width = pct + '%';
     bar.appendChild(fill);
     card.appendChild(bar);
+
+    if (row.done) card.appendChild(assignmentNoteForm(row));
     return card;
+}
+
+/* Announcements from the teacher to the whole class. */
+function announcementCard(row) {
+    const card = el('article', 'announce-item');
+    card.appendChild(el('p', 'announce-body', row.body));
+    const meta = el('p', 'announce-meta', formatDate(row.createdAt));
+    if (row.teacherName) meta.textContent = row.teacherName + ' · ' + meta.textContent;
+    card.appendChild(meta);
+    return card;
+}
+
+async function loadAnnouncements() {
+    const card = document.getElementById('announcementsCard');
+    if (!card) return;
+    if (roleInfo.role !== 'student') {
+        card.hidden = true;
+        return;
+    }
+    card.hidden = false;
+    const list = document.getElementById('announcementList');
+    const empty = document.getElementById('announcementEmpty');
+    const error = document.getElementById('announcementError');
+    error.hidden = true;
+    try {
+        const data = await CLOUD.myAnnouncements();
+        const rows = Array.isArray(data.announcements) ? data.announcements : [];
+        list.innerHTML = '';
+        rows.forEach(row => list.appendChild(announcementCard(row)));
+        empty.hidden = rows.length > 0;
+    } catch (err) {
+        list.innerHTML = '';
+        empty.hidden = true;
+        error.textContent = err.message || 'Could not load class announcements.';
+        error.hidden = false;
+    }
 }
 
 async function loadAssignments() {
@@ -384,6 +500,7 @@ function renderSignedIn(user, state, providers, isAdmin, info) {
     }
 
     renderClass();
+    loadAnnouncements();
     loadAssignments();
     renderBadges(user, providers);
     verifyBanner.hidden = true;
