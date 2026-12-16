@@ -115,3 +115,17 @@ CREATE TABLE IF NOT EXISTS oauth_states (
     expires_at INTEGER NOT NULL,
     redirect   TEXT NOT NULL              -- where to send the browser back
 );
+
+-- Messages from the owner to an account, and replies back.
+-- user_id is the account the thread belongs to; sender is 'admin' or 'user';
+-- read_at is 0 until the message is shown in the pop-up.
+CREATE TABLE IF NOT EXISTS messages (
+    id         TEXT PRIMARY KEY,
+    user_id    TEXT NOT NULL,
+    sender     TEXT NOT NULL DEFAULT 'admin',
+    body       TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    read_at    INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS messages_user ON messages (user_id, created_at);

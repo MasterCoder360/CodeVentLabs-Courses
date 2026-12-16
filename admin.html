@@ -12,7 +12,7 @@
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="account.css">
-    <link rel="stylesheet" href="admin.css?v=4">
+    <link rel="stylesheet" href="admin.css?v=5">
 </head>
 <body class="courses-page account-page admin-page">
 
@@ -125,6 +125,21 @@
                 <p class="admin-foot" id="adminFoot"></p>
             </div>
 
+            <div class="account-card">
+                <div class="admin-bar">
+                    <div>
+                        <h2 class="card-title">Messages</h2>
+                        <p class="admin-sub">A message you send opens in a big pop-up when that account next opens the course page. Replies from accounts show here.</p>
+                    </div>
+                    <button type="button" class="btn-secondary admin-refresh" id="adminMessagesRefresh">
+                        <span data-icon="refresh-cw"></span> REFRESH
+                    </button>
+                </div>
+
+                <div class="admin-messages" id="adminMessages"></div>
+                <p class="admin-empty" id="adminMessagesEmpty" hidden>No messages yet. Use the MESSAGE button on an account to send one.</p>
+            </div>
+
             <p class="account-back">
                 <a href="account.html">Your own account</a> · <a href="index.html">Course map</a>
             </p>
@@ -133,13 +148,32 @@
         <p class="form-error admin-error" id="adminError" role="alert" hidden></p>
     </main>
 
+    <!-- ===== SEND A MESSAGE MODAL (owner only; driven by admin.js) ===== -->
+    <div class="modal-overlay hidden" id="composeModal" role="dialog" aria-modal="true" aria-labelledby="composeTitle">
+        <div class="modal admin-compose">
+            <button type="button" class="modal-close" id="composeClose" aria-label="Close">&times;</button>
+            <h3 id="composeTitle">Send a message</h3>
+            <p class="admin-compose-to" id="composeTo"></p>
+            <form id="composeForm" novalidate>
+                <label class="admin-compose-label" for="composeText">Message</label>
+                <textarea class="admin-compose-text" id="composeText" maxlength="2000" rows="5"
+                          placeholder="Write the message this account will see when they open the site…"></textarea>
+                <p class="form-error" id="composeError" role="alert" hidden></p>
+                <div class="modal-actions admin-compose-actions">
+                    <button type="button" class="btn-secondary" id="composeCancel">CANCEL</button>
+                    <button type="submit" class="btn-primary" id="composeSend">SEND</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <footer class="footer">
         <p>CodeVent Labs · <a href="https://labs.cosmospark.org">labs.cosmospark.org</a> · <a href="index.html">Courses</a> · <a href="install.html">Install the app</a></p>
     </footer>
 
     <script src="icons.js"></script>
     <script src="pwa.js"></script>
-    <script src="cloud.js?v=6"></script>
-    <script src="admin.js?v=4"></script>
+    <script src="cloud.js?v=7"></script>
+    <script src="admin.js?v=5"></script>
 </body>
 </html>

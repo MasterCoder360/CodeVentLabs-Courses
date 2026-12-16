@@ -24,6 +24,14 @@
      GET  /api/admin/overview    accounts + totals (the owner's session)
      POST /api/admin/grant       give/take hearts, gems or XP (owner's session)
      POST /api/admin/role        set learner / student / teacher (owner)
+     POST /api/admin/message     send a message to one account (owner)
+     GET  /api/admin/messages    every sent message and reply (owner)
+
+     Message thread for the signed-in account:
+
+     GET  /api/messages          unread messages for me
+     POST /api/messages/read     mark messages as read
+     POST /api/messages/reply    reply to the owner (or, as owner, to an account)
      GET  /api/admin/users       list accounts   (X-Admin-Token)
      POST /api/admin/prune       delete accounts not in a keep list
 
@@ -75,9 +83,13 @@ import {
 import { handleVerify, handleVerifyResend, handleForgot, handleReset } from './lib/tokens.js';
 import { handleOauthStart, handleOauthCallback, providerStatus } from './lib/oauth.js';
 import { handleAdminOverview, handleAdminGrant, handleAdminUsers, handleAdminPrune } from './lib/admin.js';
+import {
+    handleAdminSend, handleAdminMessages, handleMessages,
+    handleMessagesRead, handleMessageReply,
+} from './lib/messages.js';
 import { mailConfigured, siteUrl } from './lib/mail.js';
 
-const VERSION = '8';
+const VERSION = '9';
 
 async function handleSaveProgress(request, env) {
     const session = await currentSession(request, env);
@@ -164,9 +176,15 @@ export default {
             if (url.pathname === '/api/live/state' && request.method === 'GET') return await handleLiveState(request, env);
             if (url.pathname === '/api/live/answer' && post) return await handleLiveAnswer(request, env);
 
+            if (url.pathname === '/api/messages' && request.method === 'GET') return await handleMessages(request, env);
+            if (url.pathname === '/api/messages/read' && post) return await handleMessagesRead(request, env);
+            if (url.pathname === '/api/messages/reply' && post) return await handleMessageReply(request, env);
+
             if (url.pathname === '/api/admin/overview' && request.method === 'GET') return await handleAdminOverview(request, env);
             if (url.pathname === '/api/admin/grant' && post) return await handleAdminGrant(request, env);
             if (url.pathname === '/api/admin/role' && post) return await handleAdminRole(request, env);
+            if (url.pathname === '/api/admin/message' && post) return await handleAdminSend(request, env);
+            if (url.pathname === '/api/admin/messages' && request.method === 'GET') return await handleAdminMessages(request, env);
             if (url.pathname === '/api/admin/users' && request.method === 'GET') return await handleAdminUsers(request, env);
             if (url.pathname === '/api/admin/prune' && post) return await handleAdminPrune(request, env);
 

@@ -351,6 +351,36 @@ const CLOUD = (() => {
             });
         },
 
+        /* ---------- Messages from the owner ---------- */
+
+        /* Owner-only: send one message to one account. */
+        async adminSendMessage(userId, body) {
+            return request('/api/admin/message', {
+                method: 'POST',
+                body: { userId, body },
+            });
+        },
+
+        /* Owner-only: every sent message and reply, newest first. */
+        async adminMessages() {
+            return request('/api/admin/messages');
+        },
+
+        /* Unread messages for the signed-in account (replies, for the owner). */
+        async messages() {
+            return request('/api/messages');
+        },
+
+        async markMessagesRead(ids) {
+            return request('/api/messages/read', { method: 'POST', body: { ids } });
+        },
+
+        /* Reply to the owner; the owner passes the account's userId. */
+        async replyMessage(body, userId) {
+            const payload = userId ? { body, userId } : { body };
+            return request('/api/messages/reply', { method: 'POST', body: payload });
+        },
+
         /* Owner-only: mark an account as paid (or take that away), which
            unlocks the units behind the Buy button on the course map. */
         async adminSetPaid(userId, paid) {

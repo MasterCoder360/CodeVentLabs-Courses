@@ -12,7 +12,7 @@ Duolingo-style course map for CodeVent Labs (CosmosPark). Static site, deployabl
 - `admin.html`, `admin.js`, `admin.css` — owner-only dashboard (accounts and course progress)
 - `live.html`, `live.js`, `live.css` — the student's side of a Live Quiz
 - `style.css` — CodeVent Labs design language + Duolingo palette
-- `cloud/` — the accounts & progress API (Cloudflare Worker + D1): `worker.js`, `deploy.json`, `schema.sql`, `test-api.mjs`, and `lib/` (`http`, `db`, `crypto`, `session`, `validate`, `mail`, `auth`, `tokens`, `oauth`, `admin`, `progress`, `edu`, `live`)
+- `cloud/` — the accounts & progress API (Cloudflare Worker + D1): `worker.js`, `deploy.json`, `schema.sql`, `test-api.mjs`, and `lib/` (`http`, `db`, `crypto`, `session`, `validate`, `mail`, `auth`, `tokens`, `oauth`, `admin`, `progress`, `edu`, `live`, `messages`)
 - `CNAME` — points to `courses.labs.cosmospark.org`
 
 ## Accounts & cloud progress
@@ -54,6 +54,13 @@ Register the callbacks `https://<api-host>/api/oauth/github/callback` and `https
 
 ### Admin
 The owner signed in with the account in `ADMIN_EMAILS` can open `admin.html`: it lists every account (name, email, join date, whether the email is confirmed, lessons finished and XP) plus totals, with a search box and a refresh button. `GET /api/admin/overview` is the data behind it and answers `401` when nobody is signed in, `403` for any other account and `200` only for an admin. `ADMIN_EMAILS` is a comma-separated list of addresses (default: the site owner's); `GET /api/me`, sign-in and sign-up also return an `admin` flag so the account page can show the ADMIN link only to that account. The gate is server-side — the page itself holds no data of its own.
+
+### Messages to an account
+The owner can send a message to any one account from `admin.html` (the **MESSAGE** button on its row, or **REPLY** on a reply). The message is stored in the `messages` table and pops up in a large modal the next time that account opens the course page (`index.html`). The **REPLY** button in the pop-up sends an answer back; replies show under **Messages** on `admin.html`, and the owner also gets them in the same pop-up on their own account.
+
+- API: `POST /api/admin/message`, `GET /api/admin/messages`, `GET /api/messages`, `POST /api/messages/read`, `POST /api/messages/reply`.
+- Messages are clamped to 2000 characters. A message is marked read as soon as it is shown, so it pops up once.
+- Threads are stored on the server only; no message text is kept in the progress document.
 
 Upkeep from a terminal still uses an `ADMIN_TOKEN` secret; every request sends it as `X-Admin-Token`, and without the secret those routes answer 404.
 

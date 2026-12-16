@@ -195,6 +195,80 @@
     color: #1CB0F6;
 }
 
+/* Messages: sent notes and replies from accounts */
+.grant-msg { letter-spacing: 0.4px; }
+.admin-messages { display: flex; flex-direction: column; gap: 12px; }
+.admin-msg {
+    padding: 14px 16px;
+    border: 2px solid #E5E5E5;
+    border-radius: 14px;
+    background: #fff;
+}
+.admin-msg.unread {
+    border-color: #84D8FF;
+    background: #F2FBFF;
+}
+.admin-msg-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+}
+.admin-msg-who { font-weight: 800; color: #3C3C3C; font-size: 14px; }
+.admin-msg-email { font-size: 12.5px; color: #999; word-break: break-all; }
+.admin-msg-head .badge { margin-left: auto; }
+.admin-msg-body {
+    font-size: 14px;
+    line-height: 1.55;
+    color: #3C3C3C;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    margin-bottom: 10px;
+}
+.admin-msg-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+/* Compose dialog */
+.admin-compose { max-width: 560px; }
+.admin-compose-to {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #777;
+    margin-bottom: 16px;
+    word-break: break-word;
+}
+.admin-compose-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    color: #999;
+    margin-bottom: 6px;
+}
+.admin-compose-text {
+    width: 100%;
+    padding: 12px 14px;
+    font-family: inherit;
+    font-size: 15px;
+    line-height: 1.5;
+    color: #3C3C3C;
+    background: #F7F7F7;
+    border: 2px solid #E5E5E5;
+    border-radius: 12px;
+    outline: none;
+    resize: vertical;
+}
+.admin-compose-text:focus { border-color: #84D8FF; background: #fff; }
+.admin-compose .form-error { margin: 8px 0 0; }
+.admin-compose-actions { margin-top: 16px; }
+
 @media (max-width: 600px) {
     .admin-search { width: 100%; }
     .admin-refresh { width: 100%; justify-content: center; }

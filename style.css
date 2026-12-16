@@ -870,6 +870,121 @@ body {
     justify-content: flex-end;
 }
 
+/* ---------- Message from the owner (a big, friendly pop-up) ---------- */
+.message-overlay { z-index: 2400; background: rgba(0, 0, 0, 0.6); }
+
+.message-modal {
+    max-width: 720px;
+    padding: 38px 40px 30px;
+    border-radius: 24px;
+    border: 4px solid #FFC800;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
+}
+
+.message-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: #FFF4CC;
+    border: 2px solid #FFD84D;
+    color: #A86400;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1px;
+}
+.message-badge-icon {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.message-modal h3 {
+    font-size: 30px;
+    line-height: 1.2;
+    margin-bottom: 8px;
+}
+
+.message-from {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #999;
+    margin-bottom: 18px;
+    word-break: break-word;
+}
+
+.message-body {
+    font-size: 20px;
+    line-height: 1.55;
+    color: #3C3C3C;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    background: #F7F7F7;
+    border-radius: 16px;
+    padding: 20px 22px;
+    margin-bottom: 22px;
+    max-height: 45vh;
+    overflow-y: auto;
+}
+
+.message-reply-done {
+    font-size: 15px;
+    font-weight: 800;
+    color: #58CC02;
+    margin-bottom: 16px;
+}
+.message-reply-done[hidden] { display: none; }
+
+.message-reply { margin-bottom: 18px; }
+.message-reply[hidden] { display: none; }
+.message-reply-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    color: #999;
+    margin-bottom: 6px;
+}
+.message-reply textarea {
+    width: 100%;
+    padding: 14px 16px;
+    font-family: inherit;
+    font-size: 16px;
+    line-height: 1.5;
+    color: #3C3C3C;
+    background: #fff;
+    border: 2px solid #E5E5E5;
+    border-radius: 14px;
+    outline: none;
+    resize: vertical;
+}
+.message-reply textarea:focus { border-color: #84D8FF; }
+.message-reply .form-error { margin: 8px 0 0; }
+.message-reply-actions {
+    display: flex;
+    gap: 12px;
+    justify-content: flex-end;
+    margin-top: 12px;
+}
+.message-actions { align-items: center; }
+.message-actions .btn-secondary[hidden],
+.message-actions .btn-primary[hidden] { display: none; }
+
+@media (max-width: 600px) {
+    .message-modal { padding: 28px 20px 22px; border-radius: 18px; }
+    .message-modal h3 { font-size: 24px; }
+    .message-body { font-size: 17px; padding: 16px; }
+}
+
 .btn-primary, .btn-secondary {
     border: none;
     border-radius: 12px;

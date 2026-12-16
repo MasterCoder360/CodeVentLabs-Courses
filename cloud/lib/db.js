@@ -114,17 +114,30 @@ export function ensureSchema(env) {
                     last_seen INTEGER NOT NULL,
                     PRIMARY KEY (game_id, player_id)
                 )`),
-                env.DB.prepare(`CREATE TABLE IF NOT EXISTS live_answers (
-                    game_id TEXT NOT NULL,
-                    q_index INTEGER NOT NULL,
+                                env.DB.prepare(`CREATE TABLE IF NOT EXISTS live_answers (
+                    game_id   TEXT NOT NULL,
+                    q_index   INTEGER NOT NULL,
                     player_id TEXT NOT NULL,
-                    choice INTEGER NOT NULL,
-                    correct INTEGER NOT NULL DEFAULT 0,
-                    points INTEGER NOT NULL DEFAULT 0,
-                    ms INTEGER NOT NULL DEFAULT 0,
+                    choice    INTEGER NOT NULL,
+                    correct   INTEGER NOT NULL DEFAULT 0,
+                    points    INTEGER NOT NULL DEFAULT 0,
+                    ms        INTEGER NOT NULL DEFAULT 0,
                     created_at INTEGER NOT NULL,
                     PRIMARY KEY (game_id, q_index, player_id)
                 )`),
+
+                /* Messages from the owner to an account, and replies back.
+                   user_id is the account the thread belongs to; sender is
+                   'admin' or 'user'; read_at is 0 until shown in the pop-up. */
+                env.DB.prepare(`CREATE TABLE IF NOT EXISTS messages (
+                    id         TEXT PRIMARY KEY,
+                    user_id    TEXT NOT NULL,
+                    sender     TEXT NOT NULL DEFAULT 'admin',
+                    body       TEXT NOT NULL,
+                    created_at INTEGER NOT NULL,
+                    read_at    INTEGER NOT NULL DEFAULT 0
+                )`),
+                env.DB.prepare('CREATE INDEX IF NOT EXISTS messages_user ON messages (user_id, created_at)'),
             ]);
         })().catch(err => {
             schemaPromise = null;          // let the next request retry

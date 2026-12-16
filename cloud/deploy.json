@@ -15,6 +15,7 @@
     { "name": "lib/admin.js", "type": "esm", "path": "./lib/admin.js" },
     { "name": "lib/progress.js", "type": "esm", "path": "./lib/progress.js" },
     { "name": "lib/edu.js", "type": "esm", "path": "./lib/edu.js" },
-    { "name": "lib/live.js", "type": "esm", "path": "./lib/live.js" }
+    { "name": "lib/live.js", "type": "esm", "path": "./lib/live.js" },
+    { "name": "lib/messages.js", "type": "esm", "path": "./lib/messages.js" }
   ]
 }

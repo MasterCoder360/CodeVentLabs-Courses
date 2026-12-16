@@ -423,6 +423,35 @@
         </div>
     </div>
 
+    <!-- ===== MESSAGE MODAL (a message from the owner; driven by script.js) ===== -->
+    <div class="modal-overlay message-overlay hidden" id="messageModal" role="dialog" aria-modal="true" aria-labelledby="messageModalTitle">
+        <div class="modal message-modal">
+            <button type="button" class="modal-close" id="messageModalClose" aria-label="Close">&times;</button>
+            <span class="message-badge">
+                <svg class="message-badge-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"></path><rect x="2" y="4" width="20" height="16" rx="2"></rect></svg>
+                MESSAGE
+            </span>
+            <h3 id="messageModalTitle">A message from CodeVent Labs</h3>
+            <p class="message-from" id="messageFrom"></p>
+            <p class="message-body" id="messageBody"></p>
+            <p class="message-reply-done" id="messageReplyDone" role="status" hidden></p>
+            <form class="message-reply" id="messageReplyForm" hidden novalidate>
+                <label class="message-reply-label" for="messageReplyText">Your reply</label>
+                <textarea id="messageReplyText" maxlength="2000" rows="4"
+                          placeholder="Write a reply…"></textarea>
+                <p class="form-error" id="messageReplyError" role="alert" hidden></p>
+                <div class="message-reply-actions">
+                    <button type="button" class="btn-secondary" id="messageReplyCancel">CANCEL</button>
+                    <button type="submit" class="btn-primary" id="messageReplySend">SEND REPLY</button>
+                </div>
+            </form>
+            <div class="modal-actions message-actions">
+                <button type="button" class="btn-secondary" id="messageModalDone">CLOSE</button>
+                <button type="button" class="btn-primary" id="messageReplyBtn">REPLY</button>
+            </div>
+        </div>
+    </div>
+
     <!-- ===== LESSON PLAYER (full-screen; driven by script.js + lessons.js) ===== -->
     <div class="player hidden" id="player" role="dialog" aria-modal="true" aria-label="Lesson">
         <div class="player-top">
@@ -458,8 +487,8 @@
     <script src="lessons-units-4.js" defer></script>
     <script src="lessons-units-5.js" defer></script>
     <script src="lessons-units-6.js" defer></script>
-    <script src="cloud.js?v=6" defer></script>
-    <script src="script.js?v=6" defer></script>
+    <script src="cloud.js?v=7" defer></script>
+    <script src="script.js?v=7" defer></script>
     <script src="fun.js?v=3" defer></script>
     <script src="people.js?v=9" defer></script>
 </body>

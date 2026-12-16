@@ -30,10 +30,25 @@ const footEl = document.getElementById('adminFoot');
 const searchEl = document.getElementById('adminSearch');
 const refreshBtn = document.getElementById('adminRefresh');
 
+const messagesEl = document.getElementById('adminMessages');
+const messagesEmptyEl = document.getElementById('adminMessagesEmpty');
+const messagesRefreshBtn = document.getElementById('adminMessagesRefresh');
+const composeModal = document.getElementById('composeModal');
+const composeTo = document.getElementById('composeTo');
+const composeForm = document.getElementById('composeForm');
+const composeText = document.getElementById('composeText');
+const composeError = document.getElementById('composeError');
+const composeSend = document.getElementById('composeSend');
+const composeClose = document.getElementById('composeClose');
+const composeCancel = document.getElementById('composeCancel');
+
 let everyone = [];
 let teachers = [];
 let joinedThisWeek = 0;
 let busy = false;
+let allMessages = [];
+let composeUser = null;
+let composeBusy = false;
 
 function el(tag, cls, text) {
     const node = document.createElement(tag);
@@ -201,7 +216,125 @@ function grantCell(user) {
     cell.appendChild(grantGroup('PAY', user.paid
         ? [grantButton(user, 'REVOKE', 'Take paid access away', { paid: false })]
         : [grantButton(user, 'PAID', 'Mark as paid and unlock the paid units', { paid: true })]));
+    /* A private note that opens in a big pop-up on that account's screen. */
+    cell.appendChild(grantGroup('✉', [messageButton(user)]));
     return cell;
+}
+
+function messageButton(user) {
+    const button = el('button', 'grant-btn grant-msg', 'MESSAGE');
+    button.type = 'button';
+    button.title = 'Send a message to ' + (user.name || user.email);
+    button.setAttribute('aria-label', button.title);
+    button.addEventListener('click', () => openCompose(user));
+    return button;
+}
+
+/* ---------- Messages ----------
+   SEND opens the compose box for one account. The message is stored on
+   the server and pops up for that account the next time they open the
+   course page. Replies from accounts are listed here; REPLY answers the
+   same account. */
+function renderMessages() {
+    if (!messagesEl) return;
+    messagesEl.innerHTML = '';
+    allMessages.forEach(item => {
+        const fresh = item.sender === 'user' && !item.readAt;
+        const card = el('div', 'admin-msg' + (fresh ? ' unread' : ''));
+
+        const head = el('div', 'admin-msg-head');
+        head.appendChild(el('span', 'admin-msg-who', item.userName || 'Learner'));
+        head.appendChild(el('span', 'admin-msg-email', item.userEmail || ''));
+        head.appendChild(el('span', 'badge' + (item.sender === 'user' ? ' good' : ''),
+            item.sender === 'user' ? (fresh ? 'NEW REPLY' : 'REPLY') : 'SENT'));
+        card.appendChild(head);
+
+        card.appendChild(el('p', 'admin-msg-body', item.body));
+
+        const foot = el('div', 'admin-msg-foot');
+        foot.appendChild(el('span', 'admin-date', formatDate(item.createdAt, true)));
+        if (item.sender === 'user') {
+            const reply = el('button', 'grant-btn grant-msg', 'REPLY');
+            reply.type = 'button';
+            reply.title = 'Reply to ' + (item.userName || 'this account');
+            reply.addEventListener('click', () => openCompose({
+                id: item.userId, name: item.userName, email: item.userEmail,
+            }));
+            foot.appendChild(reply);
+        }
+        card.appendChild(foot);
+        messagesEl.appendChild(card);
+    });
+    if (messagesEmptyEl) messagesEmptyEl.hidden = allMessages.length > 0;
+}
+
+async function loadMessages() {
+    if (!messagesEl) return;
+    try {
+        const data = await CLOUD.adminMessages();
+        allMessages = Array.isArray(data.messages) ? data.messages : [];
+        renderMessages();
+    } catch {
+        /* the accounts table still works if this list cannot load */
+    }
+}
+
+function openCompose(user) {
+    if (!composeModal || !user) return;
+    composeUser = user;
+    composeTo.textContent = 'To ' + (user.name || 'Learner')
+        + (user.email ? ' · ' + user.email : '');
+    composeText.value = '';
+    composeError.hidden = true;
+    composeError.textContent = '';
+    composeSend.disabled = false;
+    composeSend.textContent = 'SEND';
+    composeModal.classList.remove('hidden');
+    setTimeout(() => composeText.focus(), 30);
+}
+
+function closeCompose() {
+    if (!composeModal) return;
+    composeModal.classList.add('hidden');
+    composeUser = null;
+}
+
+if (composeForm) {
+    composeForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (!composeUser || composeBusy) return;
+        const text = composeText.value.trim();
+        if (!text) {
+            composeError.textContent = 'Write a message first.';
+            composeError.hidden = false;
+            composeText.focus();
+            return;
+        }
+        composeBusy = true;
+        composeSend.disabled = true;
+        composeSend.textContent = 'SENDING…';
+        composeError.hidden = true;
+        try {
+            const sentTo = composeUser;
+            await CLOUD.adminSendMessage(sentTo.id, text);
+            closeCompose();
+            await loadMessages();
+            subEl.textContent = 'Message sent to ' + (sentTo.name || sentTo.email)
+                + ' · ' + formatDate(Date.now(), true);
+        } catch (err) {
+            composeError.textContent = err.message || 'Could not send that message.';
+            composeError.hidden = false;
+            composeSend.disabled = false;
+            composeSend.textContent = 'SEND';
+        } finally {
+            composeBusy = false;
+        }
+    });
+    composeClose.addEventListener('click', closeCompose);
+    composeCancel.addEventListener('click', closeCompose);
+    composeModal.addEventListener('click', event => {
+        if (event.target === composeModal) closeCompose();
+    });
 }
 
 /* ---------- EDU role ----------
@@ -338,6 +471,7 @@ function showPanel(data) {
 
     renderStats(data.totals || {});
     renderRows();
+    renderMessages();
 
     subEl.textContent = 'Signed in as ' + data.admin
         + ' · updated ' + formatDate(data.generatedAt || Date.now(), true);
@@ -361,7 +495,11 @@ async function load() {
     }
 
     try {
-        const data = await CLOUD.adminOverview();
+        const [data, messagesData] = await Promise.all([
+            CLOUD.adminOverview(),
+            CLOUD.adminMessages().catch(() => ({ messages: [] })),
+        ]);
+        allMessages = Array.isArray(messagesData.messages) ? messagesData.messages : [];
         showPanel(data);
     } catch (err) {
         if (err.status === 401) {
@@ -383,6 +521,7 @@ async function load() {
 
 refreshBtn.addEventListener('click', load);
 searchEl.addEventListener('input', renderRows);
+if (messagesRefreshBtn) messagesRefreshBtn.addEventListener('click', loadMessages);
 
 hydrateIcons();
 load();

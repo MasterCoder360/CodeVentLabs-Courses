@@ -339,9 +339,151 @@ async function restoreCloudAccount() {
         renderStats();
         renderPath();
         await CLOUD.saveProgress(progressOf(state));
+        await checkInbox();
     } catch (err) {
         if (err.status === 401) signOutLocally();
     }
+}
+
+/* ---------- Messages from the site owner ----------
+   A signed-in account checks its inbox when the page loads (and when the
+   tab comes back). An unread message opens in a large pop-up at once;
+   REPLY opens a text box that sends the answer back. The owner sees
+   replies on admin.html and in this same pop-up on their own account.
+   Only the server holds the thread; nothing is kept on this device. */
+const messageModal = document.getElementById('messageModal');
+const messageTitle = document.getElementById('messageModalTitle');
+const messageFrom = document.getElementById('messageFrom');
+const messageBody = document.getElementById('messageBody');
+const messageReplyForm = document.getElementById('messageReplyForm');
+const messageReplyText = document.getElementById('messageReplyText');
+const messageReplyError = document.getElementById('messageReplyError');
+const messageReplyBtn = document.getElementById('messageReplyBtn');
+const messageReplyCancel = document.getElementById('messageReplyCancel');
+const messageReplySend = document.getElementById('messageReplySend');
+const messageReplyDone = document.getElementById('messageReplyDone');
+const messageModalClose = document.getElementById('messageModalClose');
+const messageModalDone = document.getElementById('messageModalDone');
+
+let messageQueue = [];
+let currentMessage = null;
+let messageSending = false;
+let inboxChecking = false;
+
+function formatMessageTime(timestamp) {
+    if (!timestamp) return '';
+    try {
+        return new Date(timestamp).toLocaleString(undefined, {
+            month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+        });
+    } catch {
+        return '';
+    }
+}
+
+function resetMessageForm() {
+    messageReplyForm.hidden = true;
+    messageReplyDone.hidden = true;
+    messageReplyDone.textContent = '';
+    messageReplyBtn.hidden = false;
+    messageReplyBtn.disabled = false;
+    messageReplyText.value = '';
+    messageReplyError.hidden = true;
+    messageReplyError.textContent = '';
+    messageReplySend.disabled = false;
+}
+
+function closeMessageModal() {
+    if (!messageModal) return;
+    messageModal.classList.add('hidden');
+    messageQueue = [];
+    currentMessage = null;
+}
+
+function showMessage(message) {
+    if (!message || !messageModal) return;
+    currentMessage = message;
+    const fromUser = message.sender === 'user';
+    const name = message.userName || 'Learner';
+    messageTitle.textContent = fromUser
+        ? 'Reply from ' + name
+        : 'A message from CodeVent Labs';
+    const when = formatMessageTime(message.createdAt);
+    messageFrom.textContent = fromUser
+        ? [name + (message.userEmail ? ' · ' + message.userEmail : ''), when].filter(Boolean).join(' · ')
+        : ['CodeVent Labs team', when].filter(Boolean).join(' · ');
+    messageBody.textContent = message.body;
+    resetMessageForm();
+    messageModal.classList.remove('hidden');
+    /* Shown to the reader: it will not pop up again on the next visit. */
+    CLOUD.markMessagesRead([message.id]).catch(() => {});
+}
+
+async function checkInbox() {
+    if (!messageModal || !cloudReady() || inboxChecking) return;
+    inboxChecking = true;
+    try {
+        const data = await CLOUD.messages();
+        const list = Array.isArray(data.messages) ? data.messages : [];
+        const known = new Set(messageQueue.map(m => m.id));
+        if (currentMessage) known.add(currentMessage.id);
+        list.forEach(message => {
+            if (message && message.id && !known.has(message.id)) {
+                messageQueue.push(message);
+                known.add(message.id);
+            }
+        });
+        if (!currentMessage && messageQueue.length && messageModal.classList.contains('hidden')) {
+            showMessage(messageQueue.shift());
+        }
+    } catch {
+        /* offline or signed out: the next visit tries again */
+    } finally {
+        inboxChecking = false;
+    }
+}
+
+if (messageModal) {
+    messageReplyBtn.addEventListener('click', () => {
+        if (!currentMessage) return;
+        messageReplyForm.hidden = false;
+        messageReplyBtn.hidden = true;
+        messageReplyError.hidden = true;
+        messageReplyText.focus();
+    });
+    messageReplyCancel.addEventListener('click', resetMessageForm);
+    messageReplyForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (!currentMessage || messageSending) return;
+        const text = messageReplyText.value.trim();
+        if (!text) {
+            messageReplyError.textContent = 'Write a reply first.';
+            messageReplyError.hidden = false;
+            messageReplyText.focus();
+            return;
+        }
+        messageSending = true;
+        messageReplySend.disabled = true;
+        messageReplyError.hidden = true;
+        try {
+            await CLOUD.replyMessage(text,
+                currentMessage.sender === 'user' ? currentMessage.userId : null);
+            messageReplyForm.hidden = true;
+            messageReplyDone.textContent = 'Reply sent.';
+            messageReplyDone.hidden = false;
+        } catch (err) {
+            messageReplyError.textContent = err.message || 'Could not send that reply. Try again.';
+            messageReplyError.hidden = false;
+            messageReplySend.disabled = false;
+        } finally {
+            messageSending = false;
+        }
+    });
+    messageModalClose.addEventListener('click', closeMessageModal);
+    messageModalDone.addEventListener('click', closeMessageModal);
+    messageModal.addEventListener('click', event => {
+        if (event.target === messageModal) closeMessageModal();
+    });
 }
 
 /* A purchase is confirmed by the owner, not by this page, so re-read the
