@@ -228,6 +228,14 @@ function studentCard(student) {
     who.appendChild(el('h3', 'student-name', student.name || 'Student'));
     who.appendChild(el('span', 'student-email', student.email || ''));
 
+    /* A certificate for this student. It opens on certificate.html and
+       shows the teacher's name. */
+    const certButton = el('button', 'btn-secondary student-cert', 'CERTIFICATE');
+    certButton.type = 'button';
+    certButton.title = 'Make a certificate for ' + (student.name || 'this student');
+    certButton.addEventListener('click', () => issueCertificate(student, certButton));
+    who.appendChild(certButton);
+
     /* With more than one class, a student can move to another one. */
     if (classes.length > 1) {
         const move = el('select', 'student-move');
@@ -317,6 +325,35 @@ async function setUnlock(student, lessonId, locked, button) {
         button.disabled = false;
     } finally {
         busy = false;
+    }
+}
+
+/* ---------- Certificates ---------- */
+async function issueCertificate(student, button) {
+    if (busy) return;
+    const tab = window.open('about:blank', '_blank');
+    busy = true;
+    hideError();
+    button.disabled = true;
+    try {
+        const data = await CLOUD.teacherIssueCertificate(student.id);
+        const cert = data.certificate || {};
+        const url = 'certificate.html?id=' + encodeURIComponent(cert.id || '');
+        if (tab) tab.location.href = url;
+        const holder = button.parentNode;
+        const old = holder.querySelector('.student-cert-link');
+        if (old) old.remove();
+        const link = el('a', 'student-cert-link', 'OPEN CERTIFICATE');
+        link.href = url;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        holder.appendChild(link);
+    } catch (err) {
+        if (tab) tab.close();
+        showError(err.message || 'Could not make that certificate.');
+    } finally {
+        busy = false;
+        button.disabled = false;
     }
 }
 

@@ -523,3 +523,16 @@
 
 /* A hidden action must stay hidden, even when it is a .btn-primary. */
 .teacher-page [hidden] { display: none !important; }
+
+/* ---------- Certificate button on a student card ---------- */
+.student-cert { margin-top: 10px; font-size: 11px; padding: 8px 12px; }
+.student-cert-link {
+    display: inline-block;
+    margin-top: 8px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    color: #1CB0F6;
+    text-decoration: none;
+}
+.student-cert-link:hover { text-decoration: underline; }

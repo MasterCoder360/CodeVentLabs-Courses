@@ -218,6 +218,8 @@ function grantCell(user) {
         : [grantButton(user, 'PAID', 'Mark as paid and unlock the paid units', { paid: true })]));
     /* A private note that opens in a big pop-up on that account's screen. */
     cell.appendChild(grantGroup('✉', [messageButton(user)]));
+    /* A special award for this learner; it opens on certificate.html. */
+    cell.appendChild(grantGroup('★', [certButton(user)]));
     return cell;
 }
 
@@ -228,6 +230,47 @@ function messageButton(user) {
     button.setAttribute('aria-label', button.title);
     button.addEventListener('click', () => openCompose(user));
     return button;
+}
+
+/* ---------- Certificates ----------
+   CERT makes a certificate for this account and opens it in a new tab,
+   ready to print or save. The link stays on the Overview line if the
+   browser blocks the new tab. */
+function certButton(user) {
+    const button = el('button', 'grant-btn grant-cert', 'CERT');
+    button.type = 'button';
+    button.title = 'Make a certificate for ' + (user.name || user.email);
+    button.setAttribute('aria-label', button.title);
+    button.addEventListener('click', () => issueCertificate(user, button));
+    return button;
+}
+
+async function issueCertificate(user, button) {
+    if (busy) return;
+    const tab = window.open('about:blank', '_blank');
+    busy = true;
+    hideError();
+    button.disabled = true;
+    try {
+        const data = await CLOUD.adminIssueCertificate(user.id);
+        const cert = data.certificate || {};
+        const url = 'certificate.html?id=' + encodeURIComponent(cert.id || '');
+        if (tab) tab.location.href = url;
+        subEl.textContent = 'Certificate made for '
+            + (cert.learnerName || user.name || 'Learner')
+            + ' · ' + formatDate(cert.createdAt || Date.now(), true) + ' · ';
+        const open = el('a', '', 'OPEN CERTIFICATE');
+        open.href = url;
+        open.target = '_blank';
+        open.rel = 'noopener';
+        subEl.appendChild(open);
+    } catch (err) {
+        if (tab) tab.close();
+        showError(err.message || 'Could not make that certificate.');
+    } finally {
+        busy = false;
+        button.disabled = false;
+    }
 }
 
 /* ---------- Messages ----------

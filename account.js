@@ -445,6 +445,39 @@ async function loadAnnouncements() {
     }
 }
 
+/* Certificates made for this learner by the owner or a teacher. */
+function certificateCard(row) {
+    const card = el('article', 'cert-item');
+    const info = el('div', 'cert-item-info');
+    info.appendChild(el('h3', 'cert-item-title', 'Certificate of Achievement'));
+    const by = row.teacherName
+        ? 'Issued by ' + row.teacherName
+        : 'Issued by CodeVent Labs';
+    info.appendChild(el('p', 'cert-item-meta', by + ' · ' + formatDate(row.createdAt)));
+    card.appendChild(info);
+    const link = el('a', 'btn-secondary cert-item-link', 'VIEW / PRINT');
+    link.href = 'certificate.html?id=' + encodeURIComponent(row.id);
+    link.target = '_blank';
+    link.rel = 'noopener';
+    card.appendChild(link);
+    return card;
+}
+
+async function loadCertificates() {
+    const card = document.getElementById('certificatesCard');
+    if (!card) return;
+    try {
+        const data = await CLOUD.myCertificates();
+        const rows = Array.isArray(data.certificates) ? data.certificates : [];
+        const list = document.getElementById('certificateList');
+        list.innerHTML = '';
+        rows.forEach(row => list.appendChild(certificateCard(row)));
+        card.hidden = rows.length === 0;
+    } catch {
+        card.hidden = true;
+    }
+}
+
 async function loadAssignments() {
     const card = document.getElementById('assignmentsCard');
     if (!card) return;
@@ -502,6 +535,7 @@ function renderSignedIn(user, state, providers, isAdmin, info) {
     renderClass();
     loadAnnouncements();
     loadAssignments();
+    loadCertificates();
     renderBadges(user, providers);
     verifyBanner.hidden = true;
     if (!user.emailVerified) {

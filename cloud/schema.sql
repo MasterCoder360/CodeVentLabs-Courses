@@ -165,3 +165,17 @@ CREATE TABLE IF NOT EXISTS announcements (
 );
 
 CREATE INDEX IF NOT EXISTS announcements_class ON announcements (class_id, created_at);
+
+-- Certificates: an award for one learner, made by the site owner or by that
+-- learner's teacher. The names are copied here when the certificate is made.
+CREATE TABLE IF NOT EXISTS certificates (
+    id           TEXT PRIMARY KEY,
+    learner_id   TEXT NOT NULL,
+    learner_name TEXT NOT NULL,
+    issuer_id    TEXT NOT NULL,
+    issuer_name  TEXT NOT NULL,
+    issuer_role  TEXT NOT NULL,
+    created_at   INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS certificates_learner ON certificates (learner_id, created_at);

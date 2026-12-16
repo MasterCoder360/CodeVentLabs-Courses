@@ -66,6 +66,13 @@
      POST /api/teacher/announcements/delete  remove one
      GET  /api/announcements           the signed-in student's announcements
 
+   Certificates (lib/certificates.js):
+
+     POST /api/teacher/certificate     a teacher gives one to their student
+     POST /api/admin/certificate       the owner gives one to any learner
+     GET  /api/certificates            the signed-in learner's certificates
+     GET  /api/certificate?id=…        one certificate for the printed page
+
      POST /api/live/create             host a quiz, get a game code
      GET  /api/live/host               the host's view
      POST /api/live/control            start, reveal, next, end
@@ -112,9 +119,13 @@ import {
     handleTeacherAnnouncements, handleAnnouncementCreate,
     handleAnnouncementDelete, handleMyAnnouncements,
 } from './lib/announcements.js';
+import {
+    handleTeacherCertificate, handleAdminCertificate,
+    handleMyCertificates, handleCertificate,
+} from './lib/certificates.js';
 import { mailConfigured, siteUrl } from './lib/mail.js';
 
-const VERSION = '11';
+const VERSION = '12';
 
 async function handleSaveProgress(request, env) {
     const session = await currentSession(request, env);
@@ -203,6 +214,10 @@ export default {
             if (url.pathname === '/api/teacher/announcements' && post) return await handleAnnouncementCreate(request, env);
             if (url.pathname === '/api/teacher/announcements/delete' && post) return await handleAnnouncementDelete(request, env);
             if (url.pathname === '/api/announcements' && request.method === 'GET') return await handleMyAnnouncements(request, env);
+            if (url.pathname === '/api/teacher/certificate' && post) return await handleTeacherCertificate(request, env);
+            if (url.pathname === '/api/admin/certificate' && post) return await handleAdminCertificate(request, env);
+            if (url.pathname === '/api/certificates' && request.method === 'GET') return await handleMyCertificates(request, env);
+            if (url.pathname === '/api/certificate' && request.method === 'GET') return await handleCertificate(request, env);
 
             if (url.pathname === '/api/live/create' && post) return await handleLiveCreate(request, env);
             if (url.pathname === '/api/live/host' && request.method === 'GET') return await handleLiveHost(request, env);

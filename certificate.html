@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Certificate | CodeVent Labs</title>
+    <meta name="description" content="A CodeVent Labs certificate of achievement.">
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="icon" href="favicon.ico" sizes="any">
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="account.css?v=4">
+    <link rel="stylesheet" href="certificate.css?v=1">
+</head>
+<body class="courses-page account-page certificate-page">
+
+    <nav class="navbar" id="navbar">
+        <div class="navbar-inner">
+            <div class="nav-left">
+                <a href="index.html" class="nav-link">Courses</a>
+                <a href="account.html" class="nav-link">Account</a>
+            </div>
+            <div class="logo">
+                <img src="navlogo.png" alt="CodeVent Labs" class="logo-default">
+            </div>
+            <div class="nav-right">
+                <a href="account.html" class="icon-btn" aria-label="Account" title="Account">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                        <circle cx="12" cy="7" r="4"></circle>
+                    </svg>
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="cert-wrap">
+        <p class="account-loading" id="certLoading">
+            <span data-icon="loader-circle"></span> Loading the certificate…
+        </p>
+
+        <p class="form-error cert-error" id="certError" role="alert" hidden></p>
+
+        <section class="cert-paper hidden" id="certPaper" aria-label="Certificate of achievement">
+            <div class="cert-border">
+                <header class="cert-header">
+                    <img class="cert-logo" src="navlogo.png" alt="CodeVent Labs logo">
+                    <p class="cert-header-label" id="certHeaderLabel">CodeVent Labs</p>
+                </header>
+
+                <p class="cert-kicker">Certificate of Achievement</p>
+
+                <p class="cert-presented">This certificate is proudly presented to</p>
+                <h1 class="cert-name" id="certName">Learner</h1>
+
+                <p class="cert-body">
+                    for dedication, effort and success in learning to code with CodeVent Labs.
+                </p>
+
+                <div class="cert-meta">
+                    <div class="cert-meta-item" id="certTeacherItem" hidden>
+                        <span class="cert-meta-label">Issued by teacher</span>
+                        <b class="cert-meta-value" id="certTeacher">Teacher</b>
+                    </div>
+                    <div class="cert-meta-item">
+                        <span class="cert-meta-label">Date</span>
+                        <b class="cert-meta-value" id="certDate">—</b>
+                    </div>
+                    <div class="cert-meta-item">
+                        <span class="cert-meta-label">Certificate ID</span>
+                        <b class="cert-meta-value cert-id" id="certId">—</b>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <div class="cert-actions" id="certActions" hidden>
+            <button type="button" class="btn-primary" id="certPrint">PRINT / SAVE AS PDF</button>
+            <a class="btn-secondary" href="account.html" id="certBack">BACK TO ACCOUNT</a>
+        </div>
+    </main>
+
+    <footer class="footer cert-footer">
+        <p>CodeVent Labs · <a href="https://labs.cosmospark.org">labs.cosmospark.org</a> · <a href="index.html">Courses</a></p>
+    </footer>
+
+    <script src="icons.js"></script>
+    <script src="pwa.js"></script>
+    <script src="cloud.js?v=10"></script>
+    <script src="certificate.js?v=1"></script>
+</body>
+</html>

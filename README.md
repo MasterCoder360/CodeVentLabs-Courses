@@ -11,8 +11,9 @@ Duolingo-style course map for CodeVent Labs (CosmosPark). Static site, deployabl
 - `account.html`, `account.js`, `account.css` — accounts page
 - `admin.html`, `admin.js`, `admin.css` — owner-only dashboard (accounts and course progress)
 - `live.html`, `live.js`, `live.css` — the student's side of a Live Quiz
+- `certificate.html`, `certificate.js`, `certificate.css` — the printable certificate page
 - `style.css` — CodeVent Labs design language + Duolingo palette
-- `cloud/` — the accounts & progress API (Cloudflare Worker + D1): `worker.js`, `deploy.json`, `schema.sql`, `test-api.mjs`, and `lib/` (`http`, `db`, `crypto`, `session`, `validate`, `mail`, `auth`, `tokens`, `oauth`, `admin`, `progress`, `edu`, `live`, `messages`, `assignments`, `announcements`)
+- `cloud/` — the accounts & progress API (Cloudflare Worker + D1): `worker.js`, `deploy.json`, `schema.sql`, `test-api.mjs`, and `lib/` (`http`, `db`, `crypto`, `session`, `validate`, `mail`, `auth`, `tokens`, `oauth`, `admin`, `progress`, `edu`, `live`, `messages`, `assignments`, `announcements`, `certificates`)
 - `CNAME` — points to `courses.labs.cosmospark.org`
 
 ## Accounts & cloud progress
@@ -116,6 +117,16 @@ A teacher posts a short message to one class. Every student in that class sees i
 - On `teacher.html`, type the message (up to 300 characters) and press **POST ANNOUNCEMENT**. **DELETE** removes it for the whole class.
 - API: `GET /api/teacher/announcements?classId=…`, `POST /api/teacher/announcements`, `POST /api/teacher/announcements/delete`, `GET /api/announcements`.
 - Limit: up to 100 announcements per class; a student sees the newest 30.
+
+### Certificates
+A special award for one learner, made only from `admin.html` or `teacher.html`.
+
+- **Owner:** the **CERT** button on an account's row in `admin.html` makes a certificate for that learner.
+- **Teacher:** the **CERTIFICATE** button on a student card in `teacher.html` makes one for that student. It also shows the teacher's name.
+- **The certificate** is on `certificate.html?id=…` and shows the learner's name, the CodeVent Labs logo and the header label `CodeVent Labs`, the date and the certificate ID. A teacher-made certificate also shows **Issued by teacher** with the teacher's name. **PRINT / SAVE AS PDF** prints only the certificate.
+- **Learner view:** the **Your certificates** card on `account.html` lists the certificates made for the account, each with **VIEW / PRINT**.
+- The server checks the right to issue: a teacher can only give one to a student in their own class, and the owner can give one to any account that is not the owner. The learner's name is copied when the certificate is made, so a later name change does not change an old certificate.
+- API: `POST /api/teacher/certificate`, `POST /api/admin/certificate`, `GET /api/certificates`, `GET /api/certificate?id=…`.
 
 ### Export class progress (CSV)
 **EXPORT CSV** on the Students card downloads one spreadsheet file for the selected class. Each row is one student: name, email, lessons finished, accuracy, XP, day streak, last active, assignments done, and the student's assignment notes and links.

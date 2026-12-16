@@ -598,7 +598,9 @@ export async function handleAdminRole(request, env) {
     } else if (role === 'teacher') {
         classId = account.class_id || null;
         if (!classId) {
-            await ensureClass(env, account);
+            /* Hand the new class the same code stored on the account, so
+               the code the owner sees is the code students can join. */
+            await ensureClass(env, { id: account.id, class_code: classCode });
             const first = await env.DB.prepare(
                 'SELECT id FROM classes WHERE teacher_id = ? ORDER BY created_at'
             ).bind(userId).first();

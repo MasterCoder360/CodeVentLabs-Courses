@@ -174,6 +174,20 @@ export function ensureSchema(env) {
                     created_at INTEGER NOT NULL
                 )`),
                 env.DB.prepare('CREATE INDEX IF NOT EXISTS announcements_class ON announcements (class_id, created_at)'),
+
+                /* Certificates: an award for one learner, made by the site
+                   owner or by that learner's teacher. The learner's and
+                   issuer's names are copied here when it is made. */
+                env.DB.prepare(`CREATE TABLE IF NOT EXISTS certificates (
+                    id           TEXT PRIMARY KEY,
+                    learner_id   TEXT NOT NULL,
+                    learner_name TEXT NOT NULL,
+                    issuer_id    TEXT NOT NULL,
+                    issuer_name  TEXT NOT NULL,
+                    issuer_role  TEXT NOT NULL,
+                    created_at   INTEGER NOT NULL
+                )`),
+                env.DB.prepare('CREATE INDEX IF NOT EXISTS certificates_learner ON certificates (learner_id, created_at)'),
             ]);
         })().catch(err => {
             schemaPromise = null;          // let the next request retry

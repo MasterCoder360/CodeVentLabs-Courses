@@ -314,6 +314,33 @@ const CLOUD = (() => {
             return request('/api/announcements');
         },
 
+        /* ---------- Certificates ---------- */
+        /* A teacher gives a certificate to one student in their class. */
+        async teacherIssueCertificate(studentId) {
+            return request('/api/teacher/certificate', {
+                method: 'POST',
+                body: { studentId },
+            });
+        },
+
+        /* Owner-only: a certificate for any learner. */
+        async adminIssueCertificate(userId) {
+            return request('/api/admin/certificate', {
+                method: 'POST',
+                body: { userId },
+            });
+        },
+
+        /* The signed-in learner's certificates. */
+        async myCertificates() {
+            return request('/api/certificates');
+        },
+
+        /* One certificate by id, for the certificate page. */
+        async certificate(id) {
+            return request('/api/certificate?id=' + encodeURIComponent(id));
+        },
+
         async teacherUnlock(studentId, lessonId, locked) {
             return request('/api/teacher/unlock', {
                 method: 'POST',
