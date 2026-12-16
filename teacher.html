@@ -10,9 +10,9 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
     <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="account.css">
+    <link rel="stylesheet" href="account.css?v=2">
     <link rel="stylesheet" href="admin.css?v=4">
-    <link rel="stylesheet" href="teacher.css?v=2">
+    <link rel="stylesheet" href="teacher.css?v=3">
 </head>
 <body class="courses-page account-page admin-page teacher-page">
 
@@ -146,6 +146,40 @@
                 </p>
             </div>
 
+            <!-- ===== ASSIGNMENTS ===== -->
+            <div class="account-card assign-card">
+                <div class="admin-bar">
+                    <div>
+                        <h2 class="card-title">Assignments</h2>
+                        <p class="admin-sub">Pick lessons and a due date. Students in this class see the assignment on their account page.</p>
+                    </div>
+                </div>
+
+                <div class="assign-form">
+                    <div class="live-field">
+                        <label for="assignTitle">Title</label>
+                        <input id="assignTitle" maxlength="80" placeholder="Unit 1 practice">
+                    </div>
+                    <div class="live-field">
+                        <label for="assignDue">Due date (optional)</label>
+                        <input id="assignDue" type="date">
+                    </div>
+                    <div class="live-field assign-notes-field">
+                        <label for="assignNotes">Instructions (optional)</label>
+                        <textarea id="assignNotes" maxlength="600" rows="2" placeholder="Finish these before Friday."></textarea>
+                    </div>
+                    <div class="assign-picker" id="assignPicker"></div>
+                    <div class="live-actions">
+                        <button type="button" class="btn-primary" id="assignCreate">GIVE ASSIGNMENT</button>
+                    </div>
+                </div>
+
+                <div id="assignList"></div>
+                <p class="admin-empty" id="assignEmpty" hidden>
+                    No assignments in this class yet.
+                </p>
+            </div>
+
             <!-- ===== LIVE QUIZ ===== -->
             <div class="account-card live-card">
                 <div class="admin-bar">
@@ -245,7 +279,7 @@
     <script src="lessons-units-4.js"></script>
     <script src="lessons-units-5.js"></script>
     <script src="lessons-units-6.js"></script>
-    <script src="cloud.js?v=7"></script>
-    <script src="teacher.js"></script>
+    <script src="cloud.js?v=8"></script>
+    <script src="teacher.js?v=2"></script>
 </body>
 </html>

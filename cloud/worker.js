@@ -50,6 +50,13 @@
      POST /api/teacher/classes/move    move a student to another class
      GET  /api/teacher/leaderboard     one class, ranked by XP
 
+   Assignments (lib/assignments.js):
+
+     GET  /api/teacher/assignments     a class's assignments + student progress
+     POST /api/teacher/assignments     give a class an assignment
+     POST /api/teacher/assignments/delete  remove one assignment
+     GET  /api/assignments             the signed-in student's assignments
+
      POST /api/live/create             host a quiz, get a game code
      GET  /api/live/host               the host's view
      POST /api/live/control            start, reveal, next, end
@@ -87,9 +94,13 @@ import {
     handleAdminSend, handleAdminMessages, handleMessages,
     handleMessagesRead, handleMessageReply,
 } from './lib/messages.js';
+import {
+    handleTeacherAssignments, handleAssignmentCreate,
+    handleAssignmentDelete, handleMyAssignments,
+} from './lib/assignments.js';
 import { mailConfigured, siteUrl } from './lib/mail.js';
 
-const VERSION = '9';
+const VERSION = '10';
 
 async function handleSaveProgress(request, env) {
     const session = await currentSession(request, env);
@@ -168,6 +179,10 @@ export default {
             if (url.pathname === '/api/teacher/classes/rename' && post) return await handleClassRename(request, env);
             if (url.pathname === '/api/teacher/classes/move' && post) return await handleClassMove(request, env);
             if (url.pathname === '/api/teacher/leaderboard' && request.method === 'GET') return await handleClassLeaderboard(request, env);
+            if (url.pathname === '/api/teacher/assignments' && request.method === 'GET') return await handleTeacherAssignments(request, env);
+            if (url.pathname === '/api/teacher/assignments' && post) return await handleAssignmentCreate(request, env);
+            if (url.pathname === '/api/teacher/assignments/delete' && post) return await handleAssignmentDelete(request, env);
+            if (url.pathname === '/api/assignments' && request.method === 'GET') return await handleMyAssignments(request, env);
 
             if (url.pathname === '/api/live/create' && post) return await handleLiveCreate(request, env);
             if (url.pathname === '/api/live/host' && request.method === 'GET') return await handleLiveHost(request, env);

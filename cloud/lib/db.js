@@ -138,6 +138,21 @@ export function ensureSchema(env) {
                     read_at    INTEGER NOT NULL DEFAULT 0
                 )`),
                 env.DB.prepare('CREATE INDEX IF NOT EXISTS messages_user ON messages (user_id, created_at)'),
+
+                /* Assignments: a teacher gives a class a set of lessons to
+                   finish by a date. lesson_ids holds a JSON array of lesson
+                   ids; due_at is 0 when there is no due date. */
+                env.DB.prepare(`CREATE TABLE IF NOT EXISTS assignments (
+                    id         TEXT PRIMARY KEY,
+                    teacher_id TEXT NOT NULL,
+                    class_id   TEXT NOT NULL,
+                    title      TEXT NOT NULL,
+                    notes      TEXT NOT NULL DEFAULT '',
+                    lesson_ids TEXT NOT NULL,
+                    due_at     INTEGER NOT NULL DEFAULT 0,
+                    created_at INTEGER NOT NULL
+                )`),
+                env.DB.prepare('CREATE INDEX IF NOT EXISTS assignments_class ON assignments (class_id, created_at)'),
             ]);
         })().catch(err => {
             schemaPromise = null;          // let the next request retry

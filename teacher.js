@@ -34,6 +34,14 @@ const boardEl = document.getElementById('leaderboard');
 const boardEmpty = document.getElementById('leaderboardEmpty');
 const boardSub = document.getElementById('leaderboardSub');
 
+const assignTitle = document.getElementById('assignTitle');
+const assignDue = document.getElementById('assignDue');
+const assignNotes = document.getElementById('assignNotes');
+const assignPicker = document.getElementById('assignPicker');
+const assignCreate = document.getElementById('assignCreate');
+const assignList = document.getElementById('assignList');
+const assignEmpty = document.getElementById('assignEmpty');
+
 const quizUnit = document.getElementById('quizUnit');
 const quizTitle = document.getElementById('quizTitle');
 const quizStart = document.getElementById('quizStart');
@@ -390,6 +398,8 @@ async function load() {
         const data = await CLOUD.teacherOverview(classId ? { classId } : {});
         showPanel(data);
         await loadLeaderboard();
+        assignEmpty.textContent = 'No assignments in this class yet.';
+        await loadAssignments();
     } catch (err) {
         if (err.status === 401) {
             CLOUD.forget();
@@ -414,6 +424,157 @@ async function loadLeaderboard() {
         renderLeaderboard(Array.isArray(data.leaderboard) ? data.leaderboard : []);
     } catch (err) {
         renderLeaderboard([]);
+    }
+}
+
+/* ---------- Assignments ---------- */
+function lessonTitle(id) {
+    return (LESSONS[id] && LESSONS[id].title) || id;
+}
+
+function formatDue(ms) {
+    if (!ms) return 'No due date';
+    try {
+        return 'Due ' + new Date(ms).toLocaleDateString(undefined, {
+            month: 'short', day: 'numeric', year: 'numeric',
+        });
+    } catch {
+        return 'No due date';
+    }
+}
+
+function pickedLessons() {
+    return Array.from(document.querySelectorAll('#assignPicker .assign-lesson:checked'))
+        .map(input => input.value);
+}
+
+function updateAssignChosen() {
+    const summary = assignPicker.querySelector('summary');
+    if (!summary) return;
+    const count = pickedLessons().length;
+    summary.textContent = count
+        ? 'Lessons (' + count + ' picked)'
+        : 'Choose lessons';
+}
+
+function renderAssignPicker() {
+    assignPicker.innerHTML = '';
+    const details = el('details', 'assign-choose');
+    details.appendChild(el('summary', '', 'Choose lessons'));
+
+    const grid = el('div', 'assign-units');
+    UNITS_WITH_LESSONS.forEach(({ unit, ids }) => {
+        const block = el('div', 'assign-unit');
+        block.appendChild(el('h4', 'unit-title', 'Unit ' + unit));
+        const list = el('div', 'assign-options');
+        ids.forEach(id => {
+            const label = el('label', 'assign-opt');
+            const input = document.createElement('input');
+            input.type = 'checkbox';
+            input.className = 'assign-lesson';
+            input.value = id;
+            input.addEventListener('change', updateAssignChosen);
+            label.appendChild(input);
+            label.appendChild(el('span', '', lessonTitle(id)));
+            list.appendChild(label);
+        });
+        block.appendChild(list);
+        grid.appendChild(block);
+    });
+
+    details.appendChild(grid);
+    assignPicker.appendChild(details);
+}
+
+function renderAssignments(rows) {
+    assignList.innerHTML = '';
+    assignEmpty.hidden = rows.length > 0;
+
+    rows.forEach(row => {
+        const card = el('article', 'assign-item');
+
+        const top = el('div', 'assign-top');
+        const info = el('div', 'assign-info');
+        info.appendChild(el('h3', 'assign-name', row.title));
+        const due = el('p', 'assign-due', formatDue(row.dueAt));
+        if (row.dueAt && row.dueAt < Date.now() && row.doneCount < row.studentCount) {
+            due.classList.add('overdue');
+            due.textContent += ' · past due';
+        }
+        info.appendChild(due);
+        top.appendChild(info);
+
+        const remove = el('button', 'grant-btn assign-del', 'DELETE');
+        remove.type = 'button';
+        remove.addEventListener('click', () => deleteAssignment(row.id, remove));
+        top.appendChild(remove);
+        card.appendChild(top);
+
+        if (row.notes) card.appendChild(el('p', 'assign-notes', row.notes));
+
+        const chips = el('div', 'assign-chips');
+        row.lessonIds.forEach(id => chips.appendChild(el('span', 'assign-chip', lessonTitle(id))));
+        card.appendChild(chips);
+
+        const total = row.lessonIds.length;
+        card.appendChild(el('p', 'assign-summary',
+            row.studentCount
+                ? row.doneCount + ' of ' + row.studentCount + ' student'
+                    + (row.studentCount === 1 ? '' : 's') + ' done'
+                : 'No students in this class yet.'));
+
+        if (row.studentCount) {
+            const list = el('ul', 'assign-students');
+            (row.students || []).forEach(student => {
+                const item = el('li', 'assign-student');
+                item.appendChild(el('span', 'assign-student-name', student.name));
+                item.appendChild(el('span', 'assign-student-count', student.done + '/' + student.total));
+                const state = student.complete ? 'DONE' : student.done > 0 ? 'IN PROGRESS' : 'NOT STARTED';
+                const chip = el('span', 'assign-state '
+                    + (student.complete ? 'ok' : student.done > 0 ? 'part' : 'none'), state);
+                item.appendChild(chip);
+                list.appendChild(item);
+            });
+            card.appendChild(list);
+        }
+
+        assignList.appendChild(card);
+    });
+}
+
+async function loadAssignments() {
+    try {
+        const data = await CLOUD.teacherAssignments(classId);
+        renderAssignments(Array.isArray(data.assignments) ? data.assignments : []);
+    } catch (err) {
+        renderAssignments([]);
+        assignEmpty.textContent = err.message || 'Could not load the assignments.';
+        assignEmpty.hidden = false;
+    }
+}
+
+function dueTimestamp(value) {
+    if (!value) return 0;
+    const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    if (!parts) return NaN;
+    const date = new Date(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]), 23, 59, 59, 999);
+    return date.getTime();
+}
+
+async function deleteAssignment(assignmentId, button) {
+    if (busy) return;
+    if (!confirm('Delete this assignment for the whole class?')) return;
+    busy = true;
+    hideError();
+    button.disabled = true;
+    try {
+        await CLOUD.deleteAssignment(assignmentId);
+        await loadAssignments();
+    } catch (err) {
+        showError(err.message || 'Could not delete that assignment.');
+        button.disabled = false;
+    } finally {
+        busy = false;
     }
 }
 
@@ -719,6 +880,58 @@ liveEnd.addEventListener('click', () => controlGame('end'));
 liveRestart.addEventListener('click', () => controlGame('reset'));
 liveClose.addEventListener('click', closeLive);
 
+assignCreate.addEventListener('click', async () => {
+    if (busy) return;
+    hideError();
+    const title = assignTitle.value.trim();
+    if (!title) {
+        showError('Give the assignment a title.');
+        assignTitle.focus();
+        return;
+    }
+    const lessonIds = pickedLessons();
+    if (!lessonIds.length) {
+        showError('Pick at least one lesson for the assignment.');
+        const details = assignPicker.querySelector('details');
+        if (details) details.open = true;
+        return;
+    }
+    const dueAt = dueTimestamp(assignDue.value);
+    if (Number.isNaN(dueAt)) {
+        showError('That due date is not valid.');
+        assignDue.focus();
+        return;
+    }
+    if (dueAt && dueAt < Date.now()) {
+        showError('Pick a due date from today on.');
+        assignDue.focus();
+        return;
+    }
+
+    busy = true;
+    assignCreate.disabled = true;
+    try {
+        await CLOUD.createAssignment({
+            classId,
+            title,
+            notes: assignNotes.value.trim(),
+            lessonIds,
+            dueAt,
+        });
+        assignTitle.value = '';
+        assignDue.value = '';
+        assignNotes.value = '';
+        renderAssignPicker();
+        await loadAssignments();
+    } catch (err) {
+        showError(err.message || 'Could not give that assignment.');
+    } finally {
+        busy = false;
+        assignCreate.disabled = false;
+    }
+});
+
+renderAssignPicker();
 fillQuizUnits();
 hydrateIcons();
 load();

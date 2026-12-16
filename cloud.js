@@ -256,6 +256,28 @@ const CLOUD = (() => {
             return request('/api/teacher/leaderboard' + query);
         },
 
+        /* ---------- Assignments ---------- */
+        async teacherAssignments(classId) {
+            const query = classId ? '?classId=' + encodeURIComponent(classId) : '';
+            return request('/api/teacher/assignments' + query);
+        },
+
+        async createAssignment(payload) {
+            return request('/api/teacher/assignments', { method: 'POST', body: payload });
+        },
+
+        async deleteAssignment(assignmentId) {
+            return request('/api/teacher/assignments/delete', {
+                method: 'POST',
+                body: { assignmentId },
+            });
+        },
+
+        /* The signed-in student's assignments for their class. */
+        async myAssignments() {
+            return request('/api/assignments');
+        },
+
         async teacherUnlock(studentId, lessonId, locked) {
             return request('/api/teacher/unlock', {
                 method: 'POST',

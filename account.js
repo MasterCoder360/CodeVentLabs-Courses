@@ -272,6 +272,90 @@ function renderClass() {
     }
 }
 
+/* Assignments for a student in a class. The list and each student's
+   progress come from the server; the browser only displays them. */
+function assignmentDue(row) {
+    if (!row.dueAt) return { text: 'No due date', late: false };
+    let date;
+    try {
+        date = new Date(row.dueAt).toLocaleDateString(undefined, {
+            month: 'short', day: 'numeric', year: 'numeric',
+        });
+    } catch {
+        return { text: 'No due date', late: false };
+    }
+    if (!row.done && row.dueAt < Date.now()) return { text: 'Past due · ' + date, late: true };
+    return { text: 'Due ' + date, late: false };
+}
+
+function assignmentCard(row) {
+    const card = el('article', 'assignment' + (row.done ? ' done' : ''));
+    const head = el('div', 'assignment-head');
+    head.appendChild(el('h3', 'assignment-title', row.title));
+    const state = el('span', 'assignment-state '
+        + (row.done ? 'ok' : row.doneCount > 0 ? 'part' : 'none'),
+        row.done ? 'DONE' : row.doneCount + ' of ' + row.total);
+    head.appendChild(state);
+    card.appendChild(head);
+
+    const due = assignmentDue(row);
+    const dueEl = el('p', 'assignment-due' + (due.late ? ' late' : ''), due.text);
+    if (row.teacherName) dueEl.textContent += ' · ' + row.teacherName;
+    card.appendChild(dueEl);
+
+    if (row.notes) card.appendChild(el('p', 'assignment-notes', row.notes));
+
+    const list = el('ul', 'assignment-lessons');
+    const doneIds = Array.isArray(row.doneIds) ? row.doneIds : [];
+    (row.lessonIds || []).forEach(id => {
+        const done = doneIds.includes(id);
+        const item = el('li', done ? 'done' : '');
+        const mark = el('span', 'lesson-mark');
+        mark.appendChild(iconEl(done ? 'check' : 'book'));
+        item.appendChild(mark);
+        item.appendChild(el('span', 'lesson-name',
+            (LESSONS[id] && LESSONS[id].title) || id));
+        item.appendChild(el('span', 'lesson-state', done ? 'DONE' : 'TO DO'));
+        list.appendChild(item);
+    });
+    card.appendChild(list);
+
+    const bar = el('div', 'assignment-bar');
+    const fill = el('span', '');
+    const pct = row.total ? Math.round((row.doneCount / row.total) * 100) : 0;
+    fill.style.width = pct + '%';
+    bar.appendChild(fill);
+    card.appendChild(bar);
+    return card;
+}
+
+async function loadAssignments() {
+    const card = document.getElementById('assignmentsCard');
+    if (!card) return;
+    if (roleInfo.role !== 'student') {
+        card.hidden = true;
+        return;
+    }
+    card.hidden = false;
+    const list = document.getElementById('assignmentList');
+    const empty = document.getElementById('assignmentEmpty');
+    const error = document.getElementById('assignmentError');
+    error.hidden = true;
+    try {
+        const data = await CLOUD.myAssignments();
+        const rows = Array.isArray(data.assignments) ? data.assignments : [];
+        list.innerHTML = '';
+        rows.forEach(row => list.appendChild(assignmentCard(row)));
+        empty.hidden = rows.length > 0;
+        hydrateIcons(card);
+    } catch (err) {
+        list.innerHTML = '';
+        empty.hidden = true;
+        error.textContent = err.message || 'Could not load your assignments.';
+        error.hidden = false;
+    }
+}
+
 function renderSignedIn(user, state, providers, isAdmin, info) {
     signedOutEl.classList.add('hidden');
     resetPanel.classList.add('hidden');
@@ -300,6 +384,7 @@ function renderSignedIn(user, state, providers, isAdmin, info) {
     }
 
     renderClass();
+    loadAssignments();
     renderBadges(user, providers);
     verifyBanner.hidden = true;
     if (!user.emailVerified) {

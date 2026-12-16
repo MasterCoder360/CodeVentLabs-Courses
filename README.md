@@ -12,7 +12,7 @@ Duolingo-style course map for CodeVent Labs (CosmosPark). Static site, deployabl
 - `admin.html`, `admin.js`, `admin.css` — owner-only dashboard (accounts and course progress)
 - `live.html`, `live.js`, `live.css` — the student's side of a Live Quiz
 - `style.css` — CodeVent Labs design language + Duolingo palette
-- `cloud/` — the accounts & progress API (Cloudflare Worker + D1): `worker.js`, `deploy.json`, `schema.sql`, `test-api.mjs`, and `lib/` (`http`, `db`, `crypto`, `session`, `validate`, `mail`, `auth`, `tokens`, `oauth`, `admin`, `progress`, `edu`, `live`, `messages`)
+- `cloud/` — the accounts & progress API (Cloudflare Worker + D1): `worker.js`, `deploy.json`, `schema.sql`, `test-api.mjs`, and `lib/` (`http`, `db`, `crypto`, `session`, `validate`, `mail`, `auth`, `tokens`, `oauth`, `admin`, `progress`, `edu`, `live`, `messages`, `assignments`)
 - `CNAME` — points to `courses.labs.cosmospark.org`
 
 ## Accounts & cloud progress
@@ -97,6 +97,16 @@ A teacher account can hold up to 20 classes. Each one has its own name, join cod
 - With two or more classes, each student card has a class picker: the student moves to that class.
 - **Class leaderboard** ranks the students of the picked class by XP, then by lessons finished; it shows accuracy too.
 - API: `GET /api/teacher/classes`, `POST /api/teacher/classes`, `POST /api/teacher/classes/rename`, `POST /api/teacher/classes/move`, `GET /api/teacher/leaderboard?classId=…`.
+
+### Assignments
+A teacher gives a class a set of lessons to finish by a date. Each assignment belongs to one class; the students in that class see it on `account.html` and the teacher sees every student's progress on `teacher.html`.
+
+- **Give one:** on `teacher.html`, type a title, optional instructions and optional due date, pick the lessons, then **GIVE ASSIGNMENT**.
+- **Student view:** the **Assignments** card on `account.html` shows the due date, the lessons, which ones are done and a progress bar. The card turns green when all lessons are done.
+- **Teacher view:** each assignment shows each student's done count and `DONE` / `IN PROGRESS` / `NOT STARTED`. **DELETE** removes the assignment for the whole class.
+- Progress comes from the lessons the student finished in the normal course; the browser cannot mark an assignment done. Due dates end at 23:59 local time on the chosen day.
+- API: `GET /api/teacher/assignments?classId=…`, `POST /api/teacher/assignments`, `POST /api/teacher/assignments/delete`, `GET /api/assignments`.
+- Limits: title 80 characters, instructions 600 characters, 1–20 lessons per assignment, up to 200 assignments per class.
 
 ### Live Quiz
 A Kahoot-style class game. The teacher starts it from `teacher.html`; students open `live.html`, type the code and their name, and answer on their own device.

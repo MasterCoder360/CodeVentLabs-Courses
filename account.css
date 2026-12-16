@@ -1,3 +1,100 @@
+/* ============================================================
+   ASSIGNMENTS (student view on account.html)
+   ============================================================ */
+.assign-card[hidden] { display: none; }
+.assign-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+.assign-head .card-title { margin-bottom: 6px; }
+.assign-open {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: #1CB0F6;
+    text-decoration: none;
+}
+.assign-open:hover { text-decoration: underline; }
+.assign-empty { font-size: 14px; line-height: 1.55; color: #999; margin: 6px 0 0; }
+
+.assignment {
+    border: 2px solid #E5E5E5;
+    border-radius: 16px;
+    padding: 16px;
+    margin-top: 12px;
+    background: #fff;
+}
+.assignment.done { border-color: #BDE98A; background: #F7FFEF; }
+.assignment-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+}
+.assignment-title { font-size: 17px; font-weight: 800; color: #3C3C3C; margin: 0; }
+.assignment-state {
+    flex: none;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    border-radius: 8px;
+    padding: 4px 8px;
+    white-space: nowrap;
+    background: #F3F3F3;
+    color: #AFAFAF;
+}
+.assignment-state.part { background: #DDF4FF; color: #1077A8; }
+.assignment-state.ok { background: #D7FFB8; color: #4B8C00; }
+.assignment-due {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #1CB0F6;
+    margin: 6px 0 0;
+}
+.assignment-due.late { color: #EA2B2B; }
+.assignment-notes {
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: #555;
+    white-space: pre-wrap;
+    margin: 10px 0 0;
+}
+.assignment-lessons {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 12px 0 0;
+    padding: 0;
+}
+.assignment-lessons li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: 2px solid #F0F0F0;
+    border-radius: 12px;
+    padding: 8px 12px;
+    font-size: 14px;
+    color: #777;
+}
+.assignment-lessons li.done { border-color: #BDE98A; background: #fff; color: #3C3C3C; }
+.assignment-bar {
+    height: 10px;
+    border-radius: 999px;
+    background: #EEF0F2;
+    overflow: hidden;
+    margin-top: 12px;
+}
+.assignment-bar span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: #58CC02;
+}
+
 /* EDU mode: join a class, or see the class you are in. */
 .class-status {
     font-size: 14px;

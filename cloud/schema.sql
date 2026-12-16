@@ -129,3 +129,18 @@ CREATE TABLE IF NOT EXISTS messages (
 );
 
 CREATE INDEX IF NOT EXISTS messages_user ON messages (user_id, created_at);
+
+-- Assignments from a teacher to one class: a set of lessons and a due date.
+-- lesson_ids is a JSON array of lesson ids; due_at is 0 when there is no date.
+CREATE TABLE IF NOT EXISTS assignments (
+    id         TEXT PRIMARY KEY,
+    teacher_id TEXT NOT NULL,
+    class_id   TEXT NOT NULL,
+    title      TEXT NOT NULL,
+    notes      TEXT NOT NULL DEFAULT '',
+    lesson_ids TEXT NOT NULL,
+    due_at     INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS assignments_class ON assignments (class_id, created_at);
