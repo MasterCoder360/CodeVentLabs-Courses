@@ -58,6 +58,7 @@
      POST /api/teacher/assignments/update  change one assignment
      POST /api/teacher/assignments/delete  remove one assignment
      GET  /api/assignments             the signed-in student's assignments
+     POST /api/assignments/complete    mark classwork done or tick a planner task
      POST /api/assignments/note        add a note or link when finished
 
    Announcements (lib/announcements.js):
@@ -119,7 +120,7 @@ import {
 import {
     handleTeacherAssignments, handleAssignmentCreate,
     handleAssignmentUpdate, handleAssignmentDelete,
-    handleMyAssignments, handleAssignmentNote,
+    handleMyAssignments, handleAssignmentNote, handleAssignmentComplete,
 } from './lib/assignments.js';
 import {
     handleTeacherAnnouncements, handleAnnouncementCreate,
@@ -132,7 +133,7 @@ import {
 import { handleGetPlanner, handleSavePlanner } from './lib/planner.js';
 import { mailConfigured, siteUrl } from './lib/mail.js';
 
-const VERSION = '14';
+const VERSION = '15';
 
 async function handleSaveProgress(request, env) {
     const session = await currentSession(request, env);
@@ -219,6 +220,7 @@ export default {
             if (url.pathname === '/api/teacher/assignments/update' && post) return await handleAssignmentUpdate(request, env);
             if (url.pathname === '/api/teacher/assignments/delete' && post) return await handleAssignmentDelete(request, env);
             if (url.pathname === '/api/assignments' && request.method === 'GET') return await handleMyAssignments(request, env);
+            if (url.pathname === '/api/assignments/complete' && post) return await handleAssignmentComplete(request, env);
             if (url.pathname === '/api/assignments/note' && post) return await handleAssignmentNote(request, env);
             if (url.pathname === '/api/teacher/announcements' && request.method === 'GET') return await handleTeacherAnnouncements(request, env);
             if (url.pathname === '/api/teacher/announcements' && post) return await handleAnnouncementCreate(request, env);

@@ -165,6 +165,21 @@ export function ensureSchema(env) {
                     PRIMARY KEY (assignment_id, student_id)
                 )`),
 
+                /* Work a student finishes inside the classroom. For a
+                   classwork assignment a row means the student marked it
+                   done. For a planner task, done_tasks holds the checklist
+                   indexes the student ticked. */
+                env.DB.prepare(`CREATE TABLE IF NOT EXISTS assignment_done (
+                    assignment_id TEXT NOT NULL,
+                    student_id    TEXT NOT NULL,
+                    source        TEXT NOT NULL DEFAULT 'classroom',
+                    done_tasks    TEXT NOT NULL DEFAULT '[]',
+                    done_at       INTEGER NOT NULL DEFAULT 0,
+                    updated_at    INTEGER NOT NULL,
+                    PRIMARY KEY (assignment_id, student_id)
+                )`),
+                env.DB.prepare('CREATE INDEX IF NOT EXISTS assignment_done_student ON assignment_done (student_id)'),
+
                 /* Announcements: a teacher's short message to one class. */
                 env.DB.prepare(`CREATE TABLE IF NOT EXISTS announcements (
                     id         TEXT PRIMARY KEY,
@@ -196,6 +211,11 @@ export function ensureSchema(env) {
                     updated_at INTEGER NOT NULL
                 )`),
             ]);
+
+            /* Classwork can be lessons from Courses or a planner task
+               list. Older databases get the two columns added here. */
+            await addColumn(env, "ALTER TABLE assignments ADD COLUMN kind TEXT NOT NULL DEFAULT 'classwork'");
+            await addColumn(env, "ALTER TABLE assignments ADD COLUMN tasks TEXT NOT NULL DEFAULT '[]'");
         })().catch(err => {
             schemaPromise = null;          // let the next request retry
             throw err;
