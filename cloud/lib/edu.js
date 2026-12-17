@@ -184,13 +184,21 @@ export async function roleInfo(env, user) {
        object (teacherId); both shapes are fine. */
     const teacherId = user.teacher_id || user.teacherId || null;
     const classCode = user.class_code || user.classCode || null;
+    const classId = user.class_id || user.classId || null;
+    let className = null;
+    if (classId) {
+        const cls = await env.DB.prepare('SELECT name FROM classes WHERE id = ?')
+            .bind(classId).first();
+        className = cls ? cls.name : null;
+    }
     return {
         role,
         edu: isEdu(user),
         teacherId,
         teacherName: role === 'student' ? await teacherNameFor(env, teacherId) : null,
         classCode: role === 'teacher' ? classCode : null,
-        classId: user.class_id || user.classId || null,
+        classId,
+        className,
     };
 }
 
@@ -279,10 +287,12 @@ export async function handleTeacherOverview(request, env) {
         `SELECT u.id AS id, u.name AS name, u.email AS email, u.role AS role,
                 u.teacher_id AS teacher_id, u.class_id AS class_id, u.created_at AS created_at,
                 t.name AS teacher_name, t.class_code AS class_code,
-                p.data AS progress, p.updated_at AS updated_at
+                p.data AS progress, p.updated_at AS updated_at,
+                pp.data AS planner, pp.updated_at AS planner_updated_at
            FROM users u
            LEFT JOIN users t ON t.id = u.teacher_id
            LEFT JOIN progress p ON p.user_id = u.id
+           LEFT JOIN planner_progress pp ON pp.user_id = u.id
           WHERE u.role = 'student'
           ORDER BY u.created_at`
     ).all();
@@ -303,6 +313,17 @@ export async function handleTeacherOverview(request, env) {
             ? Math.round(scoreIds.reduce((sum, id) => sum + (Number(scores[id] && scores[id].acc) || 0), 0) / scoreIds.length)
             : null;
         const completed = Array.isArray((state.completed || {}).python) ? state.completed.python : [];
+        let plannerSessions = 0, plannerTests = 0, plannerSubjects = 0, plannerUpdatedAt = 0;
+        if (row.planner) {
+            try {
+                const plan = JSON.parse(row.planner);
+                const items = Array.isArray(plan.items) ? plan.items : [];
+                plannerSessions = items.filter(item => item && item.kind === 'session').length;
+                plannerTests = items.filter(item => item && item.kind === 'test').length;
+                plannerSubjects = Array.isArray(plan.subjects) ? plan.subjects.length : 0;
+                plannerUpdatedAt = row.planner_updated_at || 0;
+            } catch { plannerSessions = 0; plannerTests = 0; plannerSubjects = 0; plannerUpdatedAt = 0; }
+        }
         students.push({
             id: row.id,
             name: row.name,
@@ -321,6 +342,10 @@ export async function handleTeacherOverview(request, env) {
             scores,
             unlocked: Array.isArray(state.unlocked) ? state.unlocked : [],
             progressUpdatedAt: row.updated_at || null,
+            plannerSessions,
+            plannerTests,
+            plannerSubjects,
+            plannerUpdatedAt: plannerUpdatedAt || null,
         });
     }
 
@@ -534,6 +559,31 @@ export async function handleClassLeaderboard(request, env) {
         classCode: row.code,
         classId: row.id,
         leaderboard: board,
+    });
+}
+
+/* ---------- Classmates for a student's People tab ---------- */
+export async function handleClassmates(request, env) {
+    const who = await signedIn(request, env);
+    if (who.error) return who.error;
+    const user = who.user;
+    if (user.role !== 'student' || !user.classId) {
+        return reply(request, { ok: true, class: null, teacher: null, classmates: [] });
+    }
+    const cls = await env.DB.prepare(
+        `SELECT c.id AS id, c.name AS name, c.teacher_id AS teacher_id, t.name AS teacher_name
+           FROM classes c JOIN users t ON t.id = c.teacher_id WHERE c.id = ?`
+    ).bind(user.classId).first();
+    const rows = await env.DB.prepare(
+        `SELECT id, name FROM users
+          WHERE role = 'student' AND class_id = ? AND id <> ?
+          ORDER BY name COLLATE NOCASE`
+    ).bind(user.classId, user.id).all();
+    return reply(request, {
+        ok: true,
+        class: cls ? { id: cls.id, name: cls.name } : null,
+        teacher: cls ? { id: cls.teacher_id, name: cls.teacher_name } : null,
+        classmates: (rows.results || []).map(row => ({ id: row.id, name: row.name || 'Student' })),
     });
 }
 

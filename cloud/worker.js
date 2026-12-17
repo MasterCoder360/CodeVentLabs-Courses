@@ -38,7 +38,8 @@
    EDU mode (lib/edu.js):
 
      POST /api/edu/join          join a class with a teacher's code
-     GET  /api/teacher/overview  a teacher's students, progress, accuracy
+     GET  /api/classmates       a student's teacher and classmates
+     GET  /api/teacher/overview  a teacher's students, progress, accuracy, planner use
      POST /api/teacher/unlock    open or close one lesson early
      POST /api/teacher/code      a fresh class code
 
@@ -102,7 +103,7 @@ import {
     applyEdu, handleJoinClass, handleTeacherOverview,
     handleTeacherUnlock, handleTeacherCode, handleAdminRole, isEdu,
     handleTeacherClasses, handleClassCreate, handleClassRename,
-    handleClassMove, handleClassLeaderboard,
+    handleClassMove, handleClassLeaderboard, handleClassmates,
 } from './lib/edu.js';
 import {
     handleLiveCreate, handleLiveHost, handleLiveControl,
@@ -131,7 +132,7 @@ import {
 import { handleGetPlanner, handleSavePlanner } from './lib/planner.js';
 import { mailConfigured, siteUrl } from './lib/mail.js';
 
-const VERSION = '13';
+const VERSION = '14';
 
 async function handleSaveProgress(request, env) {
     const session = await currentSession(request, env);
@@ -204,6 +205,7 @@ export default {
             }
 
             if (url.pathname === '/api/edu/join' && post) return await handleJoinClass(request, env);
+            if (url.pathname === '/api/classmates' && request.method === 'GET') return await handleClassmates(request, env);
             if (url.pathname === '/api/teacher/overview' && request.method === 'GET') return await handleTeacherOverview(request, env);
             if (url.pathname === '/api/teacher/unlock' && post) return await handleTeacherUnlock(request, env);
             if (url.pathname === '/api/teacher/code' && post) return await handleTeacherCode(request, env);
