@@ -12,6 +12,7 @@ Duolingo-style course map for CodeVent Labs (CosmosPark). Static site, deployabl
 - `admin.html`, `admin.js`, `admin.css` — owner-only dashboard (accounts and course progress)
 - `live.html`, `live.js`, `live.css` — the student's side of a Live Quiz
 - `certificate.html`, `certificate.js`, `certificate.css` — the printable certificate page
+- `world.html` — **CodeVent World**, a block world game with real physics (single-player with bots). The game files live in `assets/` (`world.js`, `world.css`, the Rapier physics engine, two workers and the pixel font). Its brand, logo, menu and footer are changed for CodeVent Labs. Online play, room codes and the shared leaderboard are not switched on: saves and bests stay in the browser. It does not ask quiz questions.
 - `style.css` — CodeVent Labs design language + Duolingo palette
 - `cloud/` — the accounts & progress API (Cloudflare Worker + D1): `worker.js`, `deploy.json`, `schema.sql`, `test-api.mjs`, and `lib/` (`http`, `db`, `crypto`, `session`, `validate`, `mail`, `auth`, `tokens`, `oauth`, `admin`, `progress`, `edu`, `live`, `messages`, `assignments`, `announcements`, `certificates`)
 - `CNAME` — points to `courses.labs.cosmospark.org`

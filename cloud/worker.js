@@ -38,7 +38,8 @@
    EDU mode (lib/edu.js):
 
      POST /api/edu/join          join a class with a teacher's code
-     GET  /api/teacher/overview  a teacher's students, progress, accuracy
+     GET  /api/classmates       a student's teacher and classmates
+     GET  /api/teacher/overview  a teacher's students, progress, accuracy, planner use
      POST /api/teacher/unlock    open or close one lesson early
      POST /api/teacher/code      a fresh class code
 
@@ -57,6 +58,7 @@
      POST /api/teacher/assignments/update  change one assignment
      POST /api/teacher/assignments/delete  remove one assignment
      GET  /api/assignments             the signed-in student's assignments
+     POST /api/assignments/complete    mark classwork done or tick a planner task
      POST /api/assignments/note        add a note or link when finished
 
    Announcements (lib/announcements.js):
@@ -72,6 +74,11 @@
      POST /api/admin/certificate       the owner gives one to any learner
      GET  /api/certificates            the signed-in learner's certificates
      GET  /api/certificate?id=…        one certificate for the printed page
+
+   Study Planner (lib/planner.js):
+
+     GET  /api/planner                 the signed-in account's saved plan
+     PUT  /api/planner                 save the plan for the signed-in account
 
      POST /api/live/create             host a quiz, get a game code
      GET  /api/live/host               the host's view
@@ -97,7 +104,7 @@ import {
     applyEdu, handleJoinClass, handleTeacherOverview,
     handleTeacherUnlock, handleTeacherCode, handleAdminRole, isEdu,
     handleTeacherClasses, handleClassCreate, handleClassRename,
-    handleClassMove, handleClassLeaderboard,
+    handleClassMove, handleClassLeaderboard, handleClassmates,
 } from './lib/edu.js';
 import {
     handleLiveCreate, handleLiveHost, handleLiveControl,
@@ -113,7 +120,7 @@ import {
 import {
     handleTeacherAssignments, handleAssignmentCreate,
     handleAssignmentUpdate, handleAssignmentDelete,
-    handleMyAssignments, handleAssignmentNote,
+    handleMyAssignments, handleAssignmentNote, handleAssignmentComplete,
 } from './lib/assignments.js';
 import {
     handleTeacherAnnouncements, handleAnnouncementCreate,
@@ -123,9 +130,10 @@ import {
     handleTeacherCertificate, handleAdminCertificate,
     handleMyCertificates, handleCertificate,
 } from './lib/certificates.js';
+import { handleGetPlanner, handleSavePlanner } from './lib/planner.js';
 import { mailConfigured, siteUrl } from './lib/mail.js';
 
-const VERSION = '12';
+const VERSION = '16';
 
 async function handleSaveProgress(request, env) {
     const session = await currentSession(request, env);
@@ -183,6 +191,8 @@ export default {
             if (url.pathname === '/api/logout' && post) return await handleLogout(request, env);
             if (url.pathname === '/api/me' && request.method === 'GET') return await handleMe(request, env);
             if (url.pathname === '/api/progress' && request.method === 'PUT') return await handleSaveProgress(request, env);
+            if (url.pathname === '/api/planner' && request.method === 'GET') return await handleGetPlanner(request, env);
+            if (url.pathname === '/api/planner' && request.method === 'PUT') return await handleSavePlanner(request, env);
 
             if (url.pathname === '/api/verify' && post) return await handleVerify(request, env);
             if (url.pathname === '/api/verify/resend' && post) return await handleVerifyResend(request, env);
@@ -196,6 +206,7 @@ export default {
             }
 
             if (url.pathname === '/api/edu/join' && post) return await handleJoinClass(request, env);
+            if (url.pathname === '/api/classmates' && request.method === 'GET') return await handleClassmates(request, env);
             if (url.pathname === '/api/teacher/overview' && request.method === 'GET') return await handleTeacherOverview(request, env);
             if (url.pathname === '/api/teacher/unlock' && post) return await handleTeacherUnlock(request, env);
             if (url.pathname === '/api/teacher/code' && post) return await handleTeacherCode(request, env);
@@ -209,6 +220,7 @@ export default {
             if (url.pathname === '/api/teacher/assignments/update' && post) return await handleAssignmentUpdate(request, env);
             if (url.pathname === '/api/teacher/assignments/delete' && post) return await handleAssignmentDelete(request, env);
             if (url.pathname === '/api/assignments' && request.method === 'GET') return await handleMyAssignments(request, env);
+            if (url.pathname === '/api/assignments/complete' && post) return await handleAssignmentComplete(request, env);
             if (url.pathname === '/api/assignments/note' && post) return await handleAssignmentNote(request, env);
             if (url.pathname === '/api/teacher/announcements' && request.method === 'GET') return await handleTeacherAnnouncements(request, env);
             if (url.pathname === '/api/teacher/announcements' && post) return await handleAnnouncementCreate(request, env);

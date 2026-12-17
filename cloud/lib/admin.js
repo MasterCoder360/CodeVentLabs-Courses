@@ -50,10 +50,12 @@ export async function handleAdminOverview(request, env) {
                 u.created_at AS created_at, u.email_verified AS email_verified,
                 u.role AS role, u.teacher_id AS teacher_id, u.class_code AS class_code,
                 t.name AS teacher_name,
-                p.data AS progress, p.updated_at AS updated_at
+                p.data AS progress, p.updated_at AS updated_at,
+                pp.data AS planner, pp.updated_at AS planner_updated_at
            FROM users u
            LEFT JOIN users t ON t.id = u.teacher_id
            LEFT JOIN progress p ON p.user_id = u.id
+           LEFT JOIN planner_progress pp ON pp.user_id = u.id
           ORDER BY u.created_at DESC`
     ).all();
 
@@ -61,12 +63,14 @@ export async function handleAdminOverview(request, env) {
     const totals = {
         accounts: 0, verified: 0, learners: 0, paid: 0, lessons: 0,
         xp: 0, gems: 0, hearts: 0, newThisWeek: 0, teachers: 0, students: 0,
+        plannerUsers: 0, plannerSessions: 0, plannerTests: 0,
     };
     const users = [];
 
     for (const row of rows.results || []) {
         let xp = 0, streak = 0, gems = 0, hearts = 5, lessons = 0, lastActive = null;
         let paid = false, paidAt = 0;
+        let plannerSessions = 0, plannerTests = 0, plannerSubjects = 0, plannerUpdatedAt = 0;
         if (row.progress) {
             try {
                 const state = JSON.parse(row.progress);
@@ -82,6 +86,16 @@ export async function handleAdminOverview(request, env) {
                     .reduce((total, ids) => total + (Array.isArray(ids) ? ids.length : 0), 0);
             } catch { lessons = 0; }
         }
+        if (row.planner) {
+            try {
+                const plan = JSON.parse(row.planner);
+                const items = Array.isArray(plan.items) ? plan.items : [];
+                plannerSessions = items.filter(item => item && item.kind === 'session').length;
+                plannerTests = items.filter(item => item && item.kind === 'test').length;
+                plannerSubjects = Array.isArray(plan.subjects) ? plan.subjects.length : 0;
+                plannerUpdatedAt = row.planner_updated_at || 0;
+            } catch { plannerSessions = 0; plannerTests = 0; plannerSubjects = 0; plannerUpdatedAt = 0; }
+        }
 
         totals.accounts++;
         if (row.role === 'teacher') totals.teachers++;
@@ -94,6 +108,9 @@ export async function handleAdminOverview(request, env) {
         totals.xp += xp;
         totals.gems += gems;
         totals.hearts += hearts;
+        if (plannerUpdatedAt) totals.plannerUsers++;
+        totals.plannerSessions += plannerSessions;
+        totals.plannerTests += plannerTests;
 
         users.push({
             id: row.id,
@@ -114,6 +131,10 @@ export async function handleAdminOverview(request, env) {
             paid,
             paidAt,
             progressUpdatedAt: row.updated_at || null,
+            plannerSessions,
+            plannerTests,
+            plannerSubjects,
+            plannerUpdatedAt: plannerUpdatedAt || null,
         });
     }
 
@@ -267,6 +288,7 @@ export async function handleAdminPrune(request, env) {
         await env.DB.batch([
             env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id),
             env.DB.prepare('DELETE FROM progress WHERE user_id = ?').bind(id),
+            env.DB.prepare('DELETE FROM planner_progress WHERE user_id = ?').bind(id),
             env.DB.prepare('DELETE FROM email_tokens WHERE user_id = ?').bind(id),
             env.DB.prepare('DELETE FROM identities WHERE user_id = ?').bind(id),
             env.DB.prepare('DELETE FROM users WHERE id = ?').bind(id),

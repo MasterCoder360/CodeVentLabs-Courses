@@ -130,8 +130,9 @@ CREATE TABLE IF NOT EXISTS messages (
 
 CREATE INDEX IF NOT EXISTS messages_user ON messages (user_id, created_at);
 
--- Assignments from a teacher to one class: a set of lessons and a due date.
--- lesson_ids is a JSON array of lesson ids; due_at is 0 when there is no date.
+-- Assignments from a teacher to one class: lessons from Courses or a
+-- planner checklist, with a due date. lesson_ids and tasks are JSON arrays;
+-- due_at is 0 when there is no date.
 CREATE TABLE IF NOT EXISTS assignments (
     id         TEXT PRIMARY KEY,
     teacher_id TEXT NOT NULL,
@@ -139,6 +140,8 @@ CREATE TABLE IF NOT EXISTS assignments (
     title      TEXT NOT NULL,
     notes      TEXT NOT NULL DEFAULT '',
     lesson_ids TEXT NOT NULL,
+    kind       TEXT NOT NULL DEFAULT 'classwork',
+    tasks      TEXT NOT NULL DEFAULT '[]',
     due_at     INTEGER NOT NULL DEFAULT 0,
     created_at INTEGER NOT NULL
 );
@@ -154,6 +157,21 @@ CREATE TABLE IF NOT EXISTS assignment_notes (
     updated_at    INTEGER NOT NULL,
     PRIMARY KEY (assignment_id, student_id)
 );
+
+-- Work a student finishes inside the classroom. For classwork a row means
+-- the student marked it done; for planner tasks done_tasks holds the ticked
+-- task indexes. A save of Courses progress cannot change these rows.
+CREATE TABLE IF NOT EXISTS assignment_done (
+    assignment_id TEXT NOT NULL,
+    student_id    TEXT NOT NULL,
+    source        TEXT NOT NULL DEFAULT 'classroom',
+    done_tasks    TEXT NOT NULL DEFAULT '[]',
+    done_at       INTEGER NOT NULL DEFAULT 0,
+    updated_at    INTEGER NOT NULL,
+    PRIMARY KEY (assignment_id, student_id)
+);
+
+CREATE INDEX IF NOT EXISTS assignment_done_student ON assignment_done (student_id);
 
 -- Announcements from a teacher to one class.
 CREATE TABLE IF NOT EXISTS announcements (
@@ -179,3 +197,10 @@ CREATE TABLE IF NOT EXISTS certificates (
 );
 
 CREATE INDEX IF NOT EXISTS certificates_learner ON certificates (learner_id, created_at);
+
+-- Study Planner: the plan document saved per account.
+CREATE TABLE IF NOT EXISTS planner_progress (
+    user_id    TEXT PRIMARY KEY,
+    data       TEXT NOT NULL,             -- JSON planner document
+    updated_at INTEGER NOT NULL
+);
