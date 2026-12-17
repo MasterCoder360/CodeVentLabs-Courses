@@ -188,6 +188,13 @@ export function ensureSchema(env) {
                     created_at   INTEGER NOT NULL
                 )`),
                 env.DB.prepare('CREATE INDEX IF NOT EXISTS certificates_learner ON certificates (learner_id, created_at)'),
+
+                /* Study Planner: the plan document saved per account. */
+                env.DB.prepare(`CREATE TABLE IF NOT EXISTS planner_progress (
+                    user_id    TEXT PRIMARY KEY,
+                    data       TEXT NOT NULL,
+                    updated_at INTEGER NOT NULL
+                )`),
             ]);
         })().catch(err => {
             schemaPromise = null;          // let the next request retry

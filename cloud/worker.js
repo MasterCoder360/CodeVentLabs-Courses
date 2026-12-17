@@ -73,6 +73,11 @@
      GET  /api/certificates            the signed-in learner's certificates
      GET  /api/certificate?id=…        one certificate for the printed page
 
+   Study Planner (lib/planner.js):
+
+     GET  /api/planner                 the signed-in account's saved plan
+     PUT  /api/planner                 save the plan for the signed-in account
+
      POST /api/live/create             host a quiz, get a game code
      GET  /api/live/host               the host's view
      POST /api/live/control            start, reveal, next, end
@@ -123,9 +128,10 @@ import {
     handleTeacherCertificate, handleAdminCertificate,
     handleMyCertificates, handleCertificate,
 } from './lib/certificates.js';
+import { handleGetPlanner, handleSavePlanner } from './lib/planner.js';
 import { mailConfigured, siteUrl } from './lib/mail.js';
 
-const VERSION = '12';
+const VERSION = '13';
 
 async function handleSaveProgress(request, env) {
     const session = await currentSession(request, env);
@@ -183,6 +189,8 @@ export default {
             if (url.pathname === '/api/logout' && post) return await handleLogout(request, env);
             if (url.pathname === '/api/me' && request.method === 'GET') return await handleMe(request, env);
             if (url.pathname === '/api/progress' && request.method === 'PUT') return await handleSaveProgress(request, env);
+            if (url.pathname === '/api/planner' && request.method === 'GET') return await handleGetPlanner(request, env);
+            if (url.pathname === '/api/planner' && request.method === 'PUT') return await handleSavePlanner(request, env);
 
             if (url.pathname === '/api/verify' && post) return await handleVerify(request, env);
             if (url.pathname === '/api/verify/resend' && post) return await handleVerifyResend(request, env);

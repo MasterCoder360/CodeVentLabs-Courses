@@ -179,3 +179,10 @@ CREATE TABLE IF NOT EXISTS certificates (
 );
 
 CREATE INDEX IF NOT EXISTS certificates_learner ON certificates (learner_id, created_at);
+
+-- Study Planner: the plan document saved per account.
+CREATE TABLE IF NOT EXISTS planner_progress (
+    user_id    TEXT PRIMARY KEY,
+    data       TEXT NOT NULL,             -- JSON planner document
+    updated_at INTEGER NOT NULL
+);

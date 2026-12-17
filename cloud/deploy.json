@@ -91,6 +91,11 @@
       "name": "lib/certificates.js",
       "type": "esm",
       "path": "./lib/certificates.js"
+    },
+    {
+      "name": "lib/planner.js",
+      "type": "esm",
+      "path": "./lib/planner.js"
     }
   ]
 }
