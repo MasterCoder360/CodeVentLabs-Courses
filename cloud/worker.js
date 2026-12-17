@@ -133,7 +133,7 @@ import {
 import { handleGetPlanner, handleSavePlanner } from './lib/planner.js';
 import { mailConfigured, siteUrl } from './lib/mail.js';
 
-const VERSION = '15';
+const VERSION = '16';
 
 async function handleSaveProgress(request, env) {
     const session = await currentSession(request, env);

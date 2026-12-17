@@ -10,6 +10,7 @@ export const MAX_BODY_BYTES = 16 * 1024;
 
 const ALLOWED_ORIGINS = new Set([
     'https://courses.labs.cosmospark.org',
+    'https://study.cosmospark.org',
 ]);
 
 export function allowedOrigin(origin) {
@@ -18,6 +19,8 @@ export function allowedOrigin(origin) {
     // CodeVent Labs sites: labs.cosmospark.org and its subdomains, plus
     // the Study Planner copy on GitHub Pages.
     if (/^https:\/\/([a-z0-9-]+\.)*labs\.cosmospark\.org$/.test(origin)) return true;
+    // The classroom site on the study subdomain.
+    if (origin === 'https://study.cosmospark.org') return true;
     if (origin === 'https://mastercoder360.github.io') return true;
     if (origin === 'https://study-planner.freebuff.site') return true;
     // Local development (any port) so the page can be tested locally.
