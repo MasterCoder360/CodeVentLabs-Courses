@@ -14,7 +14,7 @@
    on activate.
    ============================================================ */
 
-const VERSION = 'v40';
+const VERSION = 'v41';
 const CACHE = `cvl-${VERSION}`;
 /* The Rive runtime comes from a CDN, so it needs its own cache: the
    app cache only holds files from this site. */
@@ -49,8 +49,7 @@ const PRECACHE = [
     'live.css',
     'live.js',
     'install.html',
-    'city.html',
-    'city-3d.html',
+    'world.html',
     'style.css',
     'fun.css?v=3',
     'fun.js?v=3',
@@ -58,12 +57,6 @@ const PRECACHE = [
     'people.css?v=5',
     'people.js?v=9',
     'kid.riv',
-    'city.riv',
-    'city.css?v=18',
-    'city.js?v=16',
-    'city-rive.js?v=2',
-    'city-visor.js?v=4',
-    'visor.json',
     'paywall.css',
     'account.css?v=4',
     'admin.css',

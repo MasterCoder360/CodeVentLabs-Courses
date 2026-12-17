@@ -1,0 +1,1 @@
+let e;onmessage=t=>{clearInterval(e),e=setInterval(()=>postMessage(0),t.data)};
